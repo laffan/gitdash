@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getAccount, matches, reorder, request } from "../src/github.ts";
+
+test("loads every page and deduplicates repositories", async (t) => {
+  const pages = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(opts.headers.Authorization, "Bearer test");
+    const parsed = new URL(url);
+    assert.equal(parsed.origin, "https://api.github.com");
+    if (parsed.pathname === "/user")
+      return Response.json({ id: 9, login: "example" });
+    pages.push(parsed.searchParams.get("page"));
+    return Response.json(
+      pages.length === 1
+        ? Array.from({ length: 100 }, (_, id) => ({ id }))
+        : [{ id: 99 }, { id: 100 }],
+    );
+  });
+  const result = await getAccount("test");
+  assert.equal(result.repos.length, 101);
+  assert.deepEqual(pages, ["1", "2"]);
+});
+test("reports rejected credentials", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 401 }),
+  );
+  await assert.rejects(getAccount("invalid"), /rejected/);
+});
+test("empty repositories have no commits", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 409 }),
+  );
+  assert.deepEqual(await request("test", "/repos/a/b/commits?per_page=3"), []);
+});
+test("search by owner, name, description or language", () => {
+  const repo = {
+    full_name: "example/gitdash",
+    description: "A GitHub dashboard",
+    language: "TypeScript",
+  };
+  for (const term of ["EXAMPLE", "gitdash", " dashboard ", "typeScript"])
+    assert.ok(matches(repo, term));
+  assert.ok(!matches(repo, "other"));
+});
+test("moves pins in both directions without changing original", () => {
+  const ids = [1, 2, 3];
+  assert.deepEqual(reorder(ids, 1, 3), [2, 3, 1]);
+  assert.deepEqual(reorder(ids, 3, 1), [3, 1, 2]);
+  assert.deepEqual(reorder(ids, 4, 1), [1, 2, 3]);
+  assert.deepEqual(ids, [1, 2, 3]);
+});

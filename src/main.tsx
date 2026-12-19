@@ -1,0 +1,352 @@
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  Settings,
+  RefreshCw,
+  Search,
+  ArrowDownUp,
+  Star,
+  LockKeyhole,
+  BookMarked,
+  X,
+  ChevronDown,
+  Pin,
+  Check,
+} from "lucide-react";
+import { getAccount, matches, reorder, type Account } from "./github";
+import { Card, Link, PinButton, age } from "./Card";
+import { demo } from "./demo";
+import logo from "../logo.svg";
+import "./style.css";
+
+const desktop = isTauri();
+const colors: Record<string, string> = {
+  TypeScript: "#3178c6",
+  Rust: "#df916b",
+  Go: "#00add8",
+  Python: "#3775a8",
+  Swift: "#f05138",
+  Shell: "#84c44a",
+  JavaScript: "#edcc37",
+  CSS: "#8051b6",
+  HTML: "#e34c26",
+  Ruby: "#bb2828",
+  Java: "#b07219",
+};
+function storedPins(id: number): number[] {
+  const saved = localStorage.getItem("pins:" + id);
+  return saved ? JSON.parse(saved) : id === 0 ? [0, 1, 2] : [];
+}
+
+function App() {
+  const [account, setAccount] = useState<Account>(demo);
+  const [pins, setPins] = useState(() => storedPins(0));
+  const [token, setToken] = useState("");
+  const [starting, setStarting] = useState(desktop);
+  const [busy, setBusy] = useState(desktop);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("Recently updated");
+  const [revision, setRevision] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  async function connect(
+    action: "startup" | "save" | "refresh" | "disconnect",
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      let key = token;
+      if (action === "startup")
+        key = (await invoke<string | null>("load_token")) ?? "";
+      if (action === "save") key = input.current!.value.trim();
+      if (action === "disconnect") key = "";
+      const data = key ? await getAccount(key) : demo;
+      if (action === "save" || action === "disconnect")
+        await invoke("save_token", { token: key || null });
+      if (action !== "refresh") {
+        setQuery("");
+        setEditing(false);
+      }
+      setToken(key);
+      setAccount(data);
+      setPins(storedPins(data.id));
+      setRevision((r) => r + 1);
+      settings.current?.close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+      setStarting(false);
+    }
+  }
+  useEffect(() => {
+    if (desktop) void connect("startup");
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.key === "/" &&
+        !settings.current?.open &&
+        document.activeElement !== search.current
+      ) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  function update(ids: number[]) {
+    localStorage.setItem("pins:" + account.id, JSON.stringify(ids));
+    setPins(ids);
+    if (ids.length < 2) setEditing(false);
+  }
+  if (starting) return <main>Loading repositories…</main>;
+  const byId = new Map(account.repos.map((repo) => [repo.id, repo]));
+  const pinned = pins.flatMap((id) => byId.get(id) ?? []);
+  const repos = account.repos
+    .filter((repo) => matches(repo, query))
+    .sort((a, b) =>
+      sort === "Name"
+        ? a.name.localeCompare(b.name)
+        : sort === "Most stars"
+          ? b.stargazers_count - a.stargazers_count
+          : (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""),
+    );
+  const open = () => settings.current?.showModal();
+  return (
+    <>
+      <header>
+        <nav>
+          <img src={logo} width="31" alt="" />
+          GitDash
+          <div className="tools">
+            <button
+              aria-label="Refresh repositories"
+              title="Refresh repositories"
+              disabled={busy}
+              onClick={() => connect("refresh")}
+            >
+              <RefreshCw className={busy ? "spin" : ""} />
+            </button>
+            <button aria-label="Settings" title="Settings" onClick={open}>
+              <Settings />
+            </button>
+            <button className="account" onClick={open}>
+              <span>{account.login[0].toUpperCase()}</span>
+              {token
+                ? account.login
+                : desktop
+                  ? "Demo · Connect GitHub"
+                  : "Demo mode"}
+              <ChevronDown size={15} />
+            </button>
+          </div>
+        </nav>
+      </header>
+      <main>
+        {error && (
+          <p role="alert">
+            {error} <button onClick={open}>Settings</button>
+          </p>
+        )}
+        <div className="headline">
+          <h1>Repositories</h1>
+          <label className="search">
+            <Search size={18} />
+            <input
+              type="search"
+              ref={search}
+              aria-label="Search repositories"
+              placeholder="Search repositories…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {!query && <kbd>/</kbd>}
+          </label>
+        </div>
+        {!query.trim() && (
+          <>
+            <section>
+              <h2>Pinned</h2>
+              <b>{pinned.length}</b>
+              {pinned.length > 1 && (
+                <button className="right" onClick={() => setEditing(!editing)}>
+                  {editing ? <Check size={15} /> : <ArrowDownUp size={15} />}
+                  {editing ? "Done" : "Reorder"}
+                </button>
+              )}
+            </section>
+            {pinned.length ? (
+              <div className="grid">
+                {pinned.map((repo, i) => (
+                  <Card
+                    key={revision + "-" + repo.id}
+                    repo={repo}
+                    token={token}
+                    editing={editing}
+                    previous={pinned[i - 1]?.id}
+                    next={pinned[i + 1]?.id}
+                    toggle={() => update(pins.filter((id) => id !== repo.id))}
+                    move={(a, b) => update(reorder(pins, a, b))}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="empty">
+                <Pin size={18} /> Pin a repository below to see its commits and
+                releases here.
+              </div>
+            )}
+          </>
+        )}
+        <section>
+          <h2>{query.trim() ? "Search results" : "All repositories"}</h2>
+          <b>{repos.length}</b>
+          <label className="right sort">
+            {sort}
+            <ChevronDown size={15} />
+            <select
+              aria-label="Sort repositories"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option>Recently updated</option>
+              <option>Name</option>
+              <option>Most stars</option>
+            </select>
+          </label>
+        </section>
+        <div className="table">
+          <div className="row columns">
+            <span>Repository</span>
+            <span>Language</span>
+            <span>Stars</span>
+            <span>Updated</span>
+            <span>Pin</span>
+          </div>
+          {repos.map((repo) => {
+            const active = pins.includes(repo.id);
+            return (
+              <div key={repo.id} className="row">
+                <div className="name">
+                  <BookMarked size={17} />
+                  <Link repo={repo} title={repo.description ?? repo.full_name}>
+                    <span>{repo.full_name.split("/")[0]} / </span>
+                    {repo.name}
+                  </Link>
+                  {repo.private && (
+                    <LockKeyhole aria-label="Private" size={13} />
+                  )}
+                </div>
+                <div>
+                  {repo.language ? (
+                    <>
+                      <i
+                        style={{ background: colors[repo.language] ?? "#999" }}
+                      />
+                      {repo.language}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </div>
+                <div>
+                  <Star size={15} />
+                  {repo.stargazers_count.toLocaleString()}
+                </div>
+                <time>{age(repo.pushed_at) || "—"}</time>
+                <PinButton
+                  repo={repo}
+                  active={active}
+                  toggle={() =>
+                    update(
+                      active
+                        ? pins.filter((id) => id !== repo.id)
+                        : [...pins, repo.id],
+                    )
+                  }
+                />
+              </div>
+            );
+          })}
+          {!repos.length && (
+            <div className="empty">
+              {query
+                ? "No repositories match your search."
+                : "No repositories available to this token."}
+            </div>
+          )}
+        </div>
+      </main>
+      <dialog
+        ref={settings}
+        onClose={() => {
+          input.current!.value = "";
+        }}
+        aria-labelledby="settings-title"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (input.current!.value.trim()) void connect("save");
+          }}
+        >
+          <section>
+            <h2 id="settings-title">Settings</h2>
+            <button
+              type="button"
+              aria-label="Close"
+              className="right"
+              onClick={() => settings.current?.close()}
+            >
+              <X />
+            </button>
+          </section>
+          <p>
+            {desktop
+              ? token
+                ? "Connected as " + account.login + "."
+                : "Viewing sample repositories. Connect GitHub to load your own."
+              : "This browser preview uses sample data. Open the Tauri desktop app to connect GitHub."}
+          </p>
+          <label>
+            GitHub personal access token
+            <input
+              type="password"
+              autoComplete="off"
+              placeholder={token ? "Enter a replacement token" : "github_pat_…"}
+              ref={input}
+              required
+              disabled={!desktop || busy}
+            />
+          </label>
+          <p>
+            Grant read access to Contents and Metadata for the repositories you
+            want to track. GitDash saves the token in your system credential
+            store.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="actions">
+            {desktop && (token || error) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => connect("disconnect")}
+              >
+                Disconnect
+              </button>
+            )}
+            <button className="primary" disabled={!desktop || busy}>
+              {busy ? "Connecting…" : "Save and connect"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
