@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod storage;
+mod sync_file;
 use keyring::{Entry, Error};
 
 fn credential() -> Result<Entry, String> {
@@ -33,8 +35,16 @@ async fn save_token(token: Option<String>) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![load_token, save_token])
+        .invoke_handler(tauri::generate_handler![
+            load_token,
+            save_token,
+            storage::device_key,
+            storage::choose_folder,
+            storage::read_sync,
+            storage::write_sync
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run GitDash");
 }

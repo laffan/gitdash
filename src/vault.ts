@@ -1,0 +1,160 @@
+import { z } from "zod";
+
+const project = z.strictObject({
+  bugs: z.string(),
+  revisions: z.string(),
+  keys: z.array(z.strictObject({ label: z.string(), value: z.string() })),
+});
+const id = z.number().int().nonnegative();
+export const snapshot = z.strictObject({
+  pins: z.array(id).refine((ids) => new Set(ids).size === ids.length),
+  projects: z.record(z.string().regex(/^(0|[1-9]\d*)$/), project),
+});
+export type Project = z.infer<typeof project>;
+export type Data = z.infer<typeof snapshot>;
+export type Config = { folder: string; password: string };
+export const localState = z.strictObject({
+  data: snapshot,
+  config: z
+    .strictObject({ folder: z.string(), password: z.string() })
+    .optional(),
+});
+export type State = z.infer<typeof localState>;
+export const same = (a: Data, b: Data) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+const utf8 = new TextEncoder();
+function encode(bytes: Uint8Array) {
+  let raw = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(raw);
+}
+function decode(value: string) {
+  return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+}
+export function randomKey() {
+  return encode(crypto.getRandomValues(new Uint8Array(32)));
+}
+export function localKey(value: string) {
+  return crypto.subtle.importKey("raw", decode(value), "AES-GCM", false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+async function derive(password: string, salt: string) {
+  const base = await crypto.subtle.importKey(
+    "raw",
+    utf8.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: decode(salt), iterations: 600000, hash: "SHA-256" },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+const envelope = z.strictObject({
+  version: z.literal(1),
+  salt: z.string(),
+  iv: z.string(),
+  body: z.string(),
+});
+function params(account: number, iv: string, shared: boolean) {
+  return {
+    name: "AES-GCM",
+    iv: decode(iv),
+    additionalData: utf8.encode(
+      "gitdash-v1-" + (shared ? "sync" : "local") + "-" + account,
+    ),
+  };
+}
+export async function seal(
+  account: number,
+  secret: CryptoKey | string,
+  data: Data | State,
+) {
+  const salt =
+    typeof secret === "string"
+      ? encode(crypto.getRandomValues(new Uint8Array(16)))
+      : "";
+  const key = typeof secret === "string" ? await derive(secret, salt) : secret;
+  const iv = encode(crypto.getRandomValues(new Uint8Array(12)));
+  const result = await crypto.subtle.encrypt(
+    params(account, iv, !!salt),
+    key,
+    utf8.encode(JSON.stringify(data)),
+  );
+  return JSON.stringify({
+    version: 1,
+    salt,
+    iv,
+    body: encode(new Uint8Array(result)),
+  });
+}
+export async function unseal(
+  account: number,
+  secret: CryptoKey | string,
+  raw: string,
+): Promise<unknown> {
+  try {
+    const { salt, iv, body } = envelope.parse(JSON.parse(raw));
+    if (
+      decode(iv).length !== 12 ||
+      decode(salt).length !== (typeof secret === "string" ? 16 : 0)
+    )
+      throw Error();
+    const key =
+      typeof secret === "string" ? await derive(secret, salt) : secret;
+    const bytes = await crypto.subtle.decrypt(
+      params(account, iv, !!salt),
+      key,
+      decode(body),
+    );
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw Error(
+      "Cannot unlock data. Check the passphrase, GitHub account and file integrity.",
+    );
+  }
+}
+export async function readData(account: number, password: string, raw: string) {
+  const parsed = snapshot.safeParse(await unseal(account, password, raw));
+  if (!parsed.success) throw Error("This file has an unsupported data format.");
+  return parsed.data;
+}
+
+export type Proposal = { raw: string; data: Data };
+export type FileIO = {
+  read: () => Promise<string | null>;
+  write: (expected: string | null, contents: string) => Promise<void>;
+};
+
+// Only publish a local edit when the disk still matches its starting point.
+export async function reconcile(
+  io: FileIO,
+  account: number,
+  password: string,
+  current: Data,
+  options: { before?: Data; create?: boolean; review?: Proposal } = {},
+): Promise<Proposal | null> {
+  const raw = await io.read();
+  if (options.review && raw !== options.review.raw)
+    throw Error("File changed during review. Check again before choosing.");
+  if (raw === null && !options.create)
+    throw Error(
+      "Sync file missing. Restore it or choose the folder again to create a new file.",
+    );
+  if (raw !== null) {
+    const data = await readData(account, password, raw);
+    if (same(data, current)) return null;
+    if (!options.review && (!options.before || !same(data, options.before)))
+      return { raw, data };
+  }
+  await io.write(raw, await seal(account, password, current));
+  return null;
+}

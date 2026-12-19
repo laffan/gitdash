@@ -1,0 +1,392 @@
+import { useRef, useState, useEffect, type ReactNode } from "react";
+import { Eye, EyeOff, FolderOpen, Plus, Trash2, X } from "lucide-react";
+import type { Vault } from "./useVault";
+import type { Data, Project } from "./vault";
+import type { Account, Repo } from "./github";
+
+function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onClose={close}
+      className={wide ? "comparison" : "project"}
+    >
+      <section>
+        <h2>{title}</h2>
+        <button aria-label="Close" className="right" onClick={close}>
+          <X />
+        </button>
+      </section>
+      {children}
+    </dialog>
+  );
+}
+
+const empty: Project = { bugs: "", revisions: "", keys: [] };
+export function Editor({
+  vault,
+  repo,
+  close,
+  demo,
+}: {
+  vault: Vault;
+  repo: Repo;
+  close: () => void;
+  demo: boolean;
+}) {
+  const [draft, set] = useState(vault.data.projects[repo.id] ?? empty);
+  const [visible, show] = useState(false);
+  function update(index: number, changes: Partial<Project["keys"][number]>) {
+    set({
+      ...draft,
+      keys: draft.keys.map((key, i) =>
+        i === index ? { ...key, ...changes } : key,
+      ),
+    });
+  }
+  return (
+    <Modal title={repo.full_name} close={close}>
+      {demo && (
+        <p>
+          Demo notes last for this session. Connect GitHub in the desktop app to
+          save notes and API keys.
+        </p>
+      )}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (
+            await vault.edit((data) => {
+              const projects = { ...data.projects };
+              if (!draft.bugs && !draft.revisions && !draft.keys.length)
+                delete projects[repo.id];
+              else projects[repo.id] = draft;
+              return { ...data, projects };
+            })
+          )
+            close();
+        }}
+      >
+        <label>
+          Bug fixes
+          <textarea
+            rows={4}
+            placeholder="What broke and how was it fixed?"
+            value={draft.bugs}
+            onChange={(e) => set({ ...draft, bugs: e.target.value })}
+          />
+        </label>
+        <label>
+          Revision notes
+          <textarea
+            rows={4}
+            placeholder="Record changes, versions or follow-ups…"
+            value={draft.revisions}
+            onChange={(e) => set({ ...draft, revisions: e.target.value })}
+          />
+        </label>
+        {!demo && (
+          <>
+            <section>
+              API keys
+              {draft.keys.length > 0 && (
+                <button type="button" onClick={() => show(!visible)}>
+                  {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {visible ? "Hide" : "Show"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="right"
+                onClick={() =>
+                  set({
+                    ...draft,
+                    keys: [...draft.keys, { label: "", value: "" }],
+                  })
+                }
+              >
+                <Plus size={15} />
+                Add key
+              </button>
+            </section>
+            {draft.keys.map((key, i) => (
+              <div className="keyrow" key={i}>
+                <input
+                  required
+                  aria-label={"Key label " + (i + 1)}
+                  placeholder="Label"
+                  value={key.label}
+                  onChange={(e) => update(i, { label: e.target.value })}
+                />
+                <input
+                  required
+                  type={visible ? "text" : "password"}
+                  aria-label={"Key value " + (i + 1)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="API key"
+                  value={key.value}
+                  onChange={(e) => update(i, { value: e.target.value })}
+                />
+                <button
+                  type="button"
+                  aria-label={"Remove key " + (i + 1)}
+                  onClick={() =>
+                    set({
+                      ...draft,
+                      keys: draft.keys.filter((_, j) => j !== i),
+                    })
+                  }
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
+        {vault.error && <p role="alert">{vault.error}</p>}
+        <div className="actions">
+          <button type="button" onClick={close}>
+            Cancel
+          </button>
+          <button className="primary" disabled={vault.busy}>
+            Save project
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function SyncSettings({
+  vault,
+  account,
+  review,
+}: {
+  vault: Vault;
+  account: number;
+  review: () => void;
+}) {
+  const password = useRef<HTMLInputElement>(null);
+  return (
+    <div className="sync-settings">
+      <h2>File sync</h2>
+      {!account ? (
+        <p>
+          Connect GitHub in the desktop app to sync pins, notes and API keys.
+        </p>
+      ) : (
+        <>
+          {vault.config && (
+            <p>
+              Syncing with {vault.config.folder}/gitdash-{account}.json
+            </p>
+          )}
+          <p>
+            Choose a local or cloud-synced folder. Use the same passphrase on
+            each device. Keep it safe. It cannot be recovered from the file.
+          </p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await vault.configure(password.current!.value)) {
+                password.current!.value = "";
+                if (vault.get().proposal) review();
+              }
+            }}
+          >
+            <label>
+              Sync passphrase
+              <input
+                type="password"
+                ref={password}
+                required
+                minLength={12}
+                autoComplete="new-password"
+                placeholder="At least 12 characters"
+              />
+            </label>
+            <div className="actions">
+              {vault.config && (
+                <button
+                  type="button"
+                  disabled={vault.busy}
+                  onClick={vault.stop}
+                >
+                  Stop sync
+                </button>
+              )}
+              <button className="primary" disabled={vault.busy || !vault.ready}>
+                <FolderOpen size={16} />
+                Choose folder
+              </button>
+            </div>
+          </form>
+          {vault.error && <p role="alert">{vault.error}</p>}
+          {vault.config && (
+            <button onClick={review}>
+              {vault.proposal ? "Review changes" : "Sync status"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Review({
+  vault,
+  account,
+  close,
+  settings,
+}: {
+  vault: Vault;
+  account: Account;
+  close: () => void;
+  settings: () => void;
+}) {
+  const [show, setShow] = useState(false);
+  const [review, setReview] = useState(vault.proposal);
+  const stale = review?.raw !== vault.proposal?.raw;
+  const local = vault.data;
+  const remote = review?.data;
+  const names = new Map(account.repos.map((r) => [r.id, r.full_name]));
+  const name = (id: number) => names.get(id) ?? "Repository #" + id;
+  const ids = new Set([
+    ...Object.keys(local.projects),
+    ...Object.keys(remote?.projects ?? {}),
+  ]);
+  function column(data: Data, other: Data) {
+    return (
+      <div>
+        <div>
+          <h3>Pinned order</h3>
+          {!data.pins.length && <p>No pins</p>}
+          {data.pins.map((id, i) => (
+            <div className={other.pins[i] !== id ? "changed" : ""} key={id}>
+              {i + 1}. {name(id)}
+            </div>
+          ))}
+        </div>
+        {[...ids].map((id) => {
+          const p = data.projects[id] ?? empty,
+            q = other.projects[id] ?? empty;
+          return (
+            <div className="summary" key={id}>
+              <h3>{name(Number(id))}</h3>
+              <div className={p.bugs !== q.bugs ? "changed" : ""}>
+                Bug fixes<pre>{p.bugs || "—"}</pre>
+              </div>
+              <div className={p.revisions !== q.revisions ? "changed" : ""}>
+                Revision notes<pre>{p.revisions || "—"}</pre>
+              </div>
+              <div
+                className={
+                  JSON.stringify(p.keys) !== JSON.stringify(q.keys)
+                    ? "changed"
+                    : ""
+                }
+              >
+                API keys
+                {!p.keys.length && <pre>—</pre>}
+                {p.keys.map((key, i) => (
+                  <pre key={i}>
+                    {key.label} · {show ? key.value : "••••••••"}{" "}
+                    {key.value !== q.keys[i]?.value ? "(different)" : ""}
+                  </pre>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <Modal
+      title={remote ? "Review sync changes" : "File sync"}
+      close={close}
+      wide={!!remote}
+    >
+      {vault.error && <p role="alert">{vault.error}</p>}
+      {!remote && !vault.error && (
+        <p>
+          {vault.config
+            ? "Your local data matches the sync file. GitDash checks every 30 seconds."
+            : "Set up an encrypted sync file in Settings."}
+        </p>
+      )}
+      {review && remote && (
+        <>
+          <p>
+            Choose one complete version for this device and the shared file. The
+            other version will be replaced.
+          </p>
+          <button onClick={() => setShow(!show)}>
+            {show ? "Hide" : "Show"} API keys
+          </button>
+          <div className="versions">
+            <h2>This device</h2>
+            <h2>Sync file</h2>
+          </div>
+          <div
+            className="versions details"
+            style={{ gridTemplateRows: "repeat(" + (ids.size + 1) + ",auto)" }}
+          >
+            {column(local, remote)}
+            {column(remote, local)}
+          </div>
+          {stale ? (
+            <p role="alert">
+              The file changed. Check again to refresh this comparison.
+            </p>
+          ) : (
+            <div className="versions">
+              {[false, true].map((useFile) => (
+                <button
+                  key={String(useFile)}
+                  className="primary"
+                  disabled={vault.busy}
+                  onClick={async () => {
+                    if (await vault.resolve(review, useFile)) close();
+                  }}
+                >
+                  {useFile ? "Use sync file" : "Keep this device"}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <div className="actions">
+        <button onClick={settings}>Settings</button>
+        <button
+          className="right"
+          disabled={vault.busy}
+          onClick={async () => {
+            await vault.check();
+            setReview(vault.get().proposal);
+            setShow(false);
+          }}
+        >
+          {vault.busy ? "Checking…" : "Check again"}
+        </button>
+      </div>
+    </Modal>
+  );
+}

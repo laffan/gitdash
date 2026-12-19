@@ -15,7 +15,7 @@ npm run tauri dev
 
 The first launch shows sample data. Choose **Connect GitHub** or the settings gear and enter a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Select the repositories you want to track and grant **Contents** read access. Metadata read access is included. Organization approval may be required.
 
-GitDash lists repositories available through the authenticated user's GitHub API, including accessible collaborations and organization repositories. Fine-grained tokens are scoped to a resource owner. The desktop app stores the token in the system credential store and uses it in memory for requests to api.github.com. Disconnect in Settings to remove it. Only pin IDs and their order are saved in local storage, per account.
+GitDash lists repositories available through the authenticated user's GitHub API, including accessible collaborations and organization repositories. Fine-grained tokens are scoped to a resource owner. The desktop app stores the token in the system credential store and uses it in memory for requests to api.github.com. Disconnect in Settings to remove it. Disconnecting leaves the encrypted local project data and sync settings available when you reconnect the same account.
 
 ## Use
 
@@ -23,10 +23,30 @@ GitDash lists repositories available through the authenticated user's GitHub API
 - Pin a row to show its three newest default-branch commits and latest published release. Select **Releases** for the complete history.
 - Drag a card by its dotted handle, or choose **Reorder** and use the arrow buttons.
 - Use the refresh button to reload repositories, commits and releases.
+- Select **Notes** on any repository to edit bug fixes, revision notes and named API keys. Unpinning keeps these records. Key values are masked until you choose **Show**.
+
+## Sync between computers
+
+1. In **Settings → File sync**, enter a strong, unique passphrase of at least 12 characters. Save it in your password manager.
+2. Choose a folder that your cloud provider keeps available locally, such as Dropbox or iCloud Drive. GitDash creates an encrypted `gitdash-<GitHub account ID>.json` file if none exists.
+3. Wait for the provider to finish syncing. On another computer, connect the same GitHub account, enter the same passphrase and choose the corresponding folder. The local paths can differ.
+4. If the bell beside Settings turns orange, open it to review changes or a sync error. **Keep this device** replaces the file with the local version. **Use sync file** adopts the file on this computer. Each choice applies to all pins, notes and keys together. Close the comparison to defer the decision.
+
+![Reviewing two versions of sample project data](docs/sync.png)
+
+GitDash checks after account loading, when the window regains focus and every 30 seconds while visible. Local edits save to this computer first. GitDash publishes them automatically only when the shared file still matches the previous local data. Divergent versions require review, regardless of file timestamps. If a file changes during review, select **Check again**. Missing or unreadable files leave local edits intact. **Stop sync** keeps both copies and removes this device’s sync configuration.
+
+The desktop app uses regular filesystem paths on macOS, Windows and Linux. The cloud provider handles transfers and may create conflict copies during concurrent offline edits. Let syncing finish before switching computers. This release has no native iOS or Android client.
+
+### Storage
+
+- The system credential store holds a random device key for each connected account. GitDash uses AES-256-GCM to protect local project data and sync settings in webview storage. Existing local pins migrate on first use.
+- The shared file contains encrypted pin order, repository IDs, notes and API keys. It excludes GitHub login tokens, local paths and sync passphrases. Each write uses a new random salt and nonce with PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM. The file size limit is 4 MiB.
+- Keep a backup before clearing webview storage or removing credentials. If you lose your sync passphrase, the shared file alone cannot restore your projects. A device with readable local data can create a new file in a different folder.
 
 ## Development
 
-- `npm run dev` runs a browser preview with sample activity. Token entry is desktop-only.
+- `npm run dev` runs a browser preview with sample activity. Demo notes are temporary. API keys, GitHub authentication and file sync require the desktop app.
 - `npm test` runs the GitHub client and dashboard logic tests.
 - `npm run build` checks TypeScript and builds the frontend.
 - `npm run tauri build` creates a desktop bundle for the current platform.

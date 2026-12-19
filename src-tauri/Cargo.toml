@@ -10,3 +10,5 @@ tauri-build = "2"
 tauri = "2"
 tauri-plugin-opener = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+tauri-plugin-dialog = "2"
+tempfile = "3"

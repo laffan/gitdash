@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   Settings,
+  Bell,
+  BellDot,
+  NotebookPen,
   RefreshCw,
   Search,
   ArrowDownUp,
@@ -17,6 +20,9 @@ import {
 import { getAccount, matches, reorder, type Account } from "./github";
 import { Card, Link, PinButton, age } from "./Card";
 import { demo } from "./demo";
+import { useVault } from "./useVault";
+import { Editor, SyncSettings, Review } from "./Projects";
+import type { Repo } from "./github";
 import logo from "../logo.svg";
 import "./style.css";
 
@@ -34,14 +40,21 @@ const colors: Record<string, string> = {
   Ruby: "#bb2828",
   Java: "#b07219",
 };
-function storedPins(id: number): number[] {
-  const saved = localStorage.getItem("pins:" + id);
-  return saved ? JSON.parse(saved) : id === 0 ? [0, 1, 2] : [];
-}
-
 function App() {
   const [account, setAccount] = useState<Account>(demo);
-  const [pins, setPins] = useState(() => storedPins(0));
+  const vault = useVault(account.id);
+  const pins = vault.data.pins;
+  const [repoToEdit, edit] = useState<Repo>();
+  const [review, showReview] = useState(false);
+  const alert = vault.proposal
+    ? "Review sync changes"
+    : vault.error
+      ? "Sync error"
+      : "File sync";
+  function compare() {
+    settings.current?.close();
+    showReview(true);
+  }
   const [token, setToken] = useState("");
   const [starting, setStarting] = useState(desktop);
   const [busy, setBusy] = useState(desktop);
@@ -74,7 +87,10 @@ function App() {
       }
       setToken(key);
       setAccount(data);
-      setPins(storedPins(data.id));
+      if (data.id !== account.id) {
+        edit(undefined);
+        showReview(false);
+      }
       setRevision((r) => r + 1);
       settings.current?.close();
     } catch (err) {
@@ -89,7 +105,7 @@ function App() {
     function shortcut(e: KeyboardEvent) {
       if (
         e.key === "/" &&
-        !settings.current?.open &&
+        !document.querySelector("dialog[open]") &&
         document.activeElement !== search.current
       ) {
         e.preventDefault();
@@ -99,12 +115,19 @@ function App() {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  function update(ids: number[]) {
-    localStorage.setItem("pins:" + account.id, JSON.stringify(ids));
-    setPins(ids);
-    if (ids.length < 2) setEditing(false);
+  function update(change: (ids: number[]) => number[]) {
+    void vault.edit((data) => ({ ...data, pins: change(data.pins) }));
   }
-  if (starting) return <main>Loading repositories…</main>;
+  function toggle(id: number) {
+    update((ids) =>
+      ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
+    );
+  }
+  useEffect(() => {
+    if (pins.length < 2) setEditing(false);
+  }, [pins.length]);
+  if (starting || (!vault.ready && !vault.error))
+    return <main>Loading repositories…</main>;
   const byId = new Map(account.repos.map((repo) => [repo.id, repo]));
   const pinned = pins.flatMap((id) => byId.get(id) ?? []);
   const repos = account.repos
@@ -132,6 +155,14 @@ function App() {
             >
               <RefreshCw className={busy ? "spin" : ""} />
             </button>
+            <button
+              aria-label={alert}
+              title={alert}
+              className={vault.proposal || vault.error ? "attention" : ""}
+              onClick={compare}
+            >
+              {vault.proposal || vault.error ? <BellDot /> : <Bell />}
+            </button>
             <button aria-label="Settings" title="Settings" onClick={open}>
               <Settings />
             </button>
@@ -148,6 +179,11 @@ function App() {
         </nav>
       </header>
       <main>
+        {vault.error && (
+          <p role="alert">
+            {vault.error} <button onClick={compare}>Check sync</button>
+          </p>
+        )}
         {error && (
           <p role="alert">
             {error} <button onClick={open}>Settings</button>
@@ -190,8 +226,8 @@ function App() {
                     editing={editing}
                     previous={pinned[i - 1]?.id}
                     next={pinned[i + 1]?.id}
-                    toggle={() => update(pins.filter((id) => id !== repo.id))}
-                    move={(a, b) => update(reorder(pins, a, b))}
+                    toggle={() => toggle(repo.id)}
+                    move={(a, b) => update((ids) => reorder(ids, a, b))}
                   />
                 ))}
               </div>
@@ -226,6 +262,7 @@ function App() {
             <span>Language</span>
             <span>Stars</span>
             <span>Updated</span>
+            <span>Notes</span>
             <span>Pin</span>
           </div>
           {repos.map((repo) => {
@@ -259,16 +296,19 @@ function App() {
                   {repo.stargazers_count.toLocaleString()}
                 </div>
                 <time>{age(repo.pushed_at) || "—"}</time>
+                <button
+                  className={vault.data.projects[repo.id] ? "active" : ""}
+                  aria-label={"Project notes for " + repo.full_name}
+                  title="Project notes and API keys"
+                  disabled={!vault.ready}
+                  onClick={() => edit(repo)}
+                >
+                  <NotebookPen size={17} />
+                </button>
                 <PinButton
                   repo={repo}
                   active={active}
-                  toggle={() =>
-                    update(
-                      active
-                        ? pins.filter((id) => id !== repo.id)
-                        : [...pins, repo.id],
-                    )
-                  }
+                  toggle={() => toggle(repo.id)}
                 />
               </div>
             );
@@ -282,10 +322,32 @@ function App() {
           )}
         </div>
       </main>
+      {repoToEdit && (
+        <Editor
+          repo={repoToEdit}
+          vault={vault}
+          demo={!account.id}
+          close={() => edit(undefined)}
+        />
+      )}
+      {review && (
+        <Review
+          vault={vault}
+          account={account}
+          close={() => showReview(false)}
+          settings={() => {
+            showReview(false);
+            open();
+          }}
+        />
+      )}
       <dialog
         ref={settings}
         onClose={() => {
           input.current!.value = "";
+          settings.current
+            ?.querySelectorAll("form")
+            .forEach((form) => form.reset());
         }}
         aria-labelledby="settings-title"
       >
@@ -345,6 +407,12 @@ function App() {
             </button>
           </div>
         </form>
+        <SyncSettings
+          key={account.id}
+          account={account.id}
+          vault={vault}
+          review={compare}
+        />
       </dialog>
     </>
   );

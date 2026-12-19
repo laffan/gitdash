@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  seal,
+  readData,
+  reconcile,
+  randomKey,
+  localKey,
+  unseal,
+} from "../src/vault.ts";
+
+const password = "example passphrase";
+const current = {
+  pins: [1, 2],
+  projects: {
+    1: {
+      bugs: "fix",
+      revisions: "v1",
+      keys: [{ label: "service", value: "sample-value" }],
+    },
+  },
+};
+const other = { pins: [2, 1], projects: {} };
+const remote = await seal(5, password, other);
+function disk(raw) {
+  return {
+    raw,
+    read: async function () {
+      return this.raw;
+    },
+    write: async function (expected, value) {
+      assert.equal(this.raw, expected);
+      this.raw = value;
+    },
+  };
+}
+test("local data and sync configuration use a separate device key", async () => {
+  const key = await localKey(randomKey());
+  const state = { data: current, config: { folder: "/tmp", password } };
+  const bytes = await seal(5, key, state);
+  assert.ok(!bytes.includes(password) && !bytes.includes("sample-value"));
+  assert.deepEqual(await unseal(5, key, bytes), state);
+  await assert.rejects(unseal(5, await localKey(randomKey()), bytes));
+});
+test("rejects other accounts, wrong passphrases and invalid snapshots", async () => {
+  await assert.rejects(readData(6, password, remote));
+  await assert.rejects(readData(5, "different", remote));
+  await assert.rejects(
+    readData(
+      5,
+      password,
+      await seal(5, password, { pins: [1, 1], projects: {} }),
+    ),
+  );
+});
+test("creates an encrypted file and publishes edits only on matching data", async () => {
+  const file = disk(null);
+  await assert.rejects(reconcile(file, 5, password, current), /missing/);
+  assert.equal(
+    await reconcile(file, 5, password, current, { create: true }),
+    null,
+  );
+  assert.ok(!file.raw.includes("sample-value"));
+  assert.deepEqual(await readData(5, password, file.raw), current);
+  assert.equal(
+    await reconcile(file, 5, password, other, { before: current }),
+    null,
+  );
+  assert.deepEqual(await readData(5, password, file.raw), other);
+});
+test("divergent files require review even on setup and subsequent local edits", async () => {
+  const file = disk(remote);
+  const review = await reconcile(file, 5, password, current, { create: true });
+  assert.deepEqual(review.data, other);
+  const edit = { ...current, pins: [1] };
+  assert.deepEqual(
+    await reconcile(file, 5, password, edit, { before: current }),
+    review,
+  );
+  assert.equal(file.raw, remote);
+  assert.equal(
+    await reconcile(file, 5, password, review.data, { review }),
+    null,
+  );
+  assert.equal(file.raw, remote);
+  assert.equal(await reconcile(file, 5, password, current, { review }), null);
+  assert.deepEqual(await readData(5, password, file.raw), current);
+  await assert.rejects(
+    reconcile(file, 5, password, other, { review }),
+    /changed/,
+  );
+});
+test("corrupt files cannot be replaced by local edits", async () => {
+  const file = disk("broken");
+  await assert.rejects(
+    reconcile(file, 5, password, current, { before: other }),
+  );
+  assert.equal(file.raw, "broken");
+});

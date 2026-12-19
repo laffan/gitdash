@@ -326,7 +326,7 @@ select {
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 19% 13% 15% 32px;
+  grid-template-columns: minmax(0, 1fr) 18% 12% 14% 53px 32px;
   align-items: center;
   padding: 0 21px;
   min-height: 55px;
@@ -345,7 +345,7 @@ select {
   min-height: 41px;
   border: 0;
 }
-.columns span:last-child {
+.columns span:nth-last-child(-n + 2) {
   text-align: center;
 }
 .row > div {
@@ -436,7 +436,7 @@ p {
     width: 100%;
   }
   .row {
-    grid-template-columns: minmax(0, 1fr) 75px 32px;
+    grid-template-columns: minmax(0, 1fr) 75px 46px 32px;
     padding: 0 12px;
   }
   .row > :nth-child(2),
@@ -450,4 +450,110 @@ p {
   main {
     padding-top: 22px;
   }
+}
+.row button {
+  justify-self: center;
+}
+.attention,
+.attention:hover {
+  color: #d9600a;
+  background: #fff0da;
+}
+.sync-settings {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 22px;
+  overflow-wrap: anywhere;
+}
+.sync-settings .actions,
+.project .actions,
+.comparison .actions {
+  margin-top: 18px;
+}
+.project {
+  width: min(520px, 94vw);
+}
+.project h2 {
+  overflow-wrap: anywhere;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font:
+    400 14px/1.6 "Inter Variable",
+    sans-serif;
+  color: inherit;
+  padding: 12px;
+  margin: 8px 0 16px;
+}
+.keyrow {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.keyrow input {
+  margin: 0;
+  min-width: 0;
+}
+.comparison {
+  width: min(920px, 96vw);
+}
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+.versions h2 {
+  font-size: 15px;
+}
+.versions .primary {
+  width: 100%;
+}
+.details {
+  overflow: auto;
+  max-height: 48vh;
+  color: #42495e;
+  line-height: 1.6;
+}
+.details > div {
+  background: #f8f9fc;
+  padding: 14px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.details h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.details pre {
+  white-space: pre-wrap;
+  font: inherit;
+  color: #535c6f;
+  margin: 4px 0 12px;
+}
+.changed {
+  background: #ffebcb;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.summary {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.summary > div {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.details > div {
+  display: grid;
+  grid-row: 1/-1;
+  grid-template-rows: subgrid;
+  row-gap: 0;
 }
