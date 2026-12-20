@@ -1,3 +1,4 @@
+import { Icon } from "./Luna";
 import { useState, useEffect, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -83,6 +84,8 @@ export function PinButton({
   );
 }
 type Props = {
+  actions: ReactNode;
+  account: number;
   repo: Repo;
   token: string;
   toggle: () => void;
@@ -92,6 +95,8 @@ type Props = {
   editing: boolean;
 };
 export function Card({
+  actions,
+  account,
   repo,
   token,
   toggle,
@@ -144,9 +149,9 @@ export function Card({
       }}
     >
       <div className="cardhead">
-        <div className={"mark color" + (id % 6)}>
+        <Icon key={account} account={account} token={token} repo={repo}>
           <Symbol size={21} />
-        </div>
+        </Icon>
         <Link repo={repo} title={full_name}>
           {name}
         </Link>
@@ -169,6 +174,7 @@ export function Card({
           </>
         ) : (
           <>
+            {actions}
             <PinButton repo={repo} active toggle={toggle} />
             <span
               className="grip"

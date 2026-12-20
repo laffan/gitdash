@@ -23,7 +23,18 @@ GitDash lists repositories available through the authenticated user's GitHub API
 - Pin a row to show its three newest default-branch commits and latest published release. Select **Releases** for the complete history.
 - Drag a card by its dotted handle, or choose **Reorder** and use the arrow buttons.
 - Use the refresh button to reload repositories, commits and releases.
-- Select **Notes** on any repository to edit bug fixes, revision notes and named API keys. Unpinning keeps these records. Key values are masked until you choose **Show**.
+- Use the notebook icon on a card or repository row to edit **Notes**. Existing bug fixes and revision notes appear together in one text box.
+- Use the key icon to manage **API keys** separately. The copy button above each populated field works while the value stays masked. Unpinning keeps notes and keys.
+
+## Luna icons
+
+In **Settings → Luna**, save an OpenAI API key to enable icon discovery for existing and new pins. The key stays in the system credential store, outside the sync file. OpenAI usage is billed to that key. Remove the key to return to the default icons.
+
+GitDash scans the GitHub file tree locally. For a repository with suitable images, Luna sends up to 24 generic hints such as `tauri icon 128x128 png` to OpenAI’s `gpt-4.1-mini`. This also applies to private repositories. The prompt excludes raw paths, repository names, source code, images, notes and project keys. The model can select a candidate by number. GitDash fetches the image from GitHub and falls back to its built-in symbols if discovery fails. Selections are cached locally for seven days.
+
+## iPad trackpad input
+
+The iOS build uses native indirect input and Tao’s single-window scene lifecycle. Rebuild the native app after changing `src-tauri/Info.ios.plist`. On an iPad, check vertical scrolling on the dashboard and inside Settings after rotating between portrait and both landscape orientations.
 
 ## Sync between computers
 
@@ -36,7 +47,7 @@ GitDash lists repositories available through the authenticated user's GitHub API
 
 GitDash checks after account loading, when the window regains focus and every 30 seconds while visible. Local edits save to this computer first. GitDash publishes them automatically only when the shared file still matches the previous local data. Divergent versions require review, regardless of file timestamps. If a file changes during review, select **Check again**. Missing or unreadable files leave local edits intact. **Stop sync** keeps both copies and removes this device’s sync configuration.
 
-The desktop app uses regular filesystem paths on macOS, Windows and Linux. The cloud provider handles transfers and may create conflict copies during concurrent offline edits. Let syncing finish before switching computers. This release has no native iOS or Android client.
+The desktop app uses regular filesystem paths on macOS, Windows and Linux. The cloud provider handles transfers and may create conflict copies during concurrent offline edits. Let syncing finish before switching computers. The folder picker is currently desktop-only.
 
 ### Storage
 

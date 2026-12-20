@@ -1,7 +1,17 @@
 import { useRef, useState, useEffect, type ReactNode } from "react";
-import { Eye, EyeOff, FolderOpen, Plus, Trash2, X } from "lucide-react";
+import { CopyKey } from "./Luna";
+import {
+  KeyRound,
+  NotebookPen,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { Vault } from "./useVault";
-import type { Data, Project } from "./vault";
+import { notes, withNotes, type Data, type Project } from "./vault";
 import type { Account, Repo } from "./github";
 
 function Modal({
@@ -38,7 +48,43 @@ function Modal({
 }
 
 const empty: Project = { bugs: "", revisions: "", keys: [] };
+export type Section = "notes" | "keys";
+export function ProjectButtons({
+  disabled,
+  project,
+  repo,
+  open,
+}: {
+  disabled: boolean;
+  project?: Project;
+  repo: Repo;
+  open: (section: Section) => void;
+}) {
+  return (
+    <>
+      <button
+        disabled={disabled}
+        title="API keys"
+        aria-label={"API keys for " + repo.full_name}
+        className={project?.keys.length ? "active" : ""}
+        onClick={() => open("keys")}
+      >
+        <KeyRound size={17} />
+      </button>
+      <button
+        disabled={disabled}
+        title="Notes"
+        aria-label={"Project notes for " + repo.full_name}
+        className={project && notes(project) ? "active" : ""}
+        onClick={() => open("notes")}
+      >
+        <NotebookPen size={17} />
+      </button>
+    </>
+  );
+}
 export function Editor({
+  section,
   vault,
   repo,
   close,
@@ -48,6 +94,7 @@ export function Editor({
   repo: Repo;
   close: () => void;
   demo: boolean;
+  section: Section;
 }) {
   const [draft, set] = useState(vault.data.projects[repo.id] ?? empty);
   const [visible, show] = useState(false);
@@ -63,8 +110,8 @@ export function Editor({
     <Modal title={repo.full_name} close={close}>
       {demo && (
         <p>
-          Demo notes last for this session. Connect GitHub in the desktop app to
-          save notes and API keys.
+          Demo notes last for this session. Connect GitHub in GitDash to save
+          notes and API keys.
         </p>
       )}
       <form
@@ -82,28 +129,20 @@ export function Editor({
             close();
         }}
       >
-        <label>
-          Bug fixes
-          <textarea
-            rows={4}
-            placeholder="What broke and how was it fixed?"
-            value={draft.bugs}
-            onChange={(e) => set({ ...draft, bugs: e.target.value })}
-          />
-        </label>
-        <label>
-          Revision notes
-          <textarea
-            rows={4}
-            placeholder="Record changes, versions or follow-ups…"
-            value={draft.revisions}
-            onChange={(e) => set({ ...draft, revisions: e.target.value })}
-          />
-        </label>
-        {!demo && (
+        {section === "notes" ? (
+          <label className="editorTitle">
+            <NotebookPen size={16} /> Notes
+            <textarea
+              rows={10}
+              placeholder="Write notes for this project…"
+              value={notes(draft)}
+              onChange={(e) => set(withNotes(draft, e.target.value))}
+            />
+          </label>
+        ) : (
           <>
             <section>
-              API keys
+              <KeyRound size={16} /> API keys
               {draft.keys.length > 0 && (
                 <button type="button" onClick={() => show(!visible)}>
                   {visible ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -113,6 +152,7 @@ export function Editor({
               <button
                 type="button"
                 className="right"
+                disabled={demo}
                 onClick={() =>
                   set({
                     ...draft,
@@ -124,37 +164,53 @@ export function Editor({
                 Add key
               </button>
             </section>
+            {!draft.keys.length && !demo && (
+              <p>No API keys yet. Add a key to store it with this project.</p>
+            )}
             {draft.keys.map((key, i) => (
-              <div className="keyrow" key={i}>
-                <input
-                  required
-                  aria-label={"Key label " + (i + 1)}
-                  placeholder="Label"
-                  value={key.label}
-                  onChange={(e) => update(i, { label: e.target.value })}
-                />
-                <input
-                  required
-                  type={visible ? "text" : "password"}
-                  aria-label={"Key value " + (i + 1)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="API key"
-                  value={key.value}
-                  onChange={(e) => update(i, { value: e.target.value })}
-                />
-                <button
-                  type="button"
-                  aria-label={"Remove key " + (i + 1)}
-                  onClick={() =>
-                    set({
-                      ...draft,
-                      keys: draft.keys.filter((_, j) => j !== i),
-                    })
-                  }
-                >
-                  <Trash2 size={16} />
-                </button>
+              <div key={i} className="keyentry">
+                <div className="keyheading">
+                  <label htmlFor={"label-" + i}>Label</label>
+                  <div>
+                    <label htmlFor={"key-" + i}>API key</label>
+                    {key.value && (
+                      <CopyKey value={key.value} label={"key " + (i + 1)} />
+                    )}
+                  </div>
+                </div>
+                <div className="keyrow">
+                  <input
+                    required
+                    id={"label-" + i}
+                    aria-label={"Key label " + (i + 1)}
+                    placeholder="Label"
+                    value={key.label}
+                    onChange={(e) => update(i, { label: e.target.value })}
+                  />
+                  <input
+                    required
+                    type={visible ? "text" : "password"}
+                    id={"key-" + i}
+                    aria-label={"Key value " + (i + 1)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="API key"
+                    value={key.value}
+                    onChange={(e) => update(i, { value: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    aria-label={"Remove key " + (i + 1)}
+                    onClick={() =>
+                      set({
+                        ...draft,
+                        keys: draft.keys.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             ))}
           </>
@@ -164,8 +220,11 @@ export function Editor({
           <button type="button" onClick={close}>
             Cancel
           </button>
-          <button className="primary" disabled={vault.busy}>
-            Save project
+          <button
+            className="primary"
+            disabled={vault.busy || (section === "keys" && demo)}
+          >
+            {section === "keys" ? "Save keys" : "Save notes"}
           </button>
         </div>
       </form>
@@ -289,11 +348,8 @@ export function Review({
           return (
             <div className="summary" key={id}>
               <h3>{name(Number(id))}</h3>
-              <div className={p.bugs !== q.bugs ? "changed" : ""}>
-                Bug fixes<pre>{p.bugs || "—"}</pre>
-              </div>
-              <div className={p.revisions !== q.revisions ? "changed" : ""}>
-                Revision notes<pre>{p.revisions || "—"}</pre>
+              <div className={notes(p) !== notes(q) ? "changed" : ""}>
+                Notes<pre>{notes(p) || "—"}</pre>
               </div>
               <div
                 className={

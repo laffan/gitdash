@@ -326,7 +326,7 @@ select {
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18% 12% 14% 53px 32px;
+  grid-template-columns: minmax(0, 1fr) 16% 11% 14% 46px 46px 32px;
   align-items: center;
   padding: 0 21px;
   min-height: 55px;
@@ -345,7 +345,7 @@ select {
   min-height: 41px;
   border: 0;
 }
-.columns span:nth-last-child(-n + 2) {
+.columns span:nth-last-child(-n + 3) {
   text-align: center;
 }
 .row > div {
@@ -436,7 +436,7 @@ p {
     width: 100%;
   }
   .row {
-    grid-template-columns: minmax(0, 1fr) 75px 46px 32px;
+    grid-template-columns: minmax(0, 1fr) 70px 40px 42px 32px;
     padding: 0 12px;
   }
   .row > :nth-child(2),
@@ -491,7 +491,7 @@ textarea {
 }
 .keyrow {
   display: grid;
-  grid-template-columns: 1fr 1.6fr auto;
+  grid-template-columns: 1fr 1.6fr 32px;
   gap: 6px;
   align-items: center;
   margin-bottom: 8px;
@@ -556,4 +556,70 @@ textarea {
   grid-row: 1/-1;
   grid-template-rows: subgrid;
   row-gap: 0;
+}
+.appicon {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+  flex: none;
+  margin-right: 11px;
+  border-radius: 8px;
+}
+.cardhead button {
+  padding: 6px;
+  flex: none;
+}
+.cardhead button:not(.active):not(:hover) {
+  color: #768096;
+}
+.keyheading,
+.keyheading > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.keyentry .keyheading {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 32px;
+  gap: 6px;
+  color: #5b6275;
+  font-size: 13px;
+}
+.keyentry + .keyentry {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.copy {
+  padding: 5px;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.editorTitle svg,
+.sync-settings h2 svg {
+  vertical-align: -3px;
+  margin-right: 3px;
+}
+form.sync-settings input {
+  margin-top: 4px;
+}
+@media (max-width: 520px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) 40px 42px 32px;
+  }
+  .row > :nth-child(4),
+  .name span {
+    display: none;
+  }
+  .cardhead button {
+    padding: 5px;
+  }
+  .cardhead a {
+    font-size: 14px;
+  }
+  article {
+    padding-inline: 12px;
+  }
 }

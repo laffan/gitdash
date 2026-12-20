@@ -5,7 +5,6 @@ import {
   Settings,
   Bell,
   BellDot,
-  NotebookPen,
   RefreshCw,
   Search,
   ArrowDownUp,
@@ -21,7 +20,14 @@ import { getAccount, matches, reorder, type Account } from "./github";
 import { Card, Link, PinButton, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
-import { Editor, SyncSettings, Review } from "./Projects";
+import { LunaSettings } from "./Luna";
+import {
+  ProjectButtons,
+  type Section,
+  Editor,
+  SyncSettings,
+  Review,
+} from "./Projects";
 import type { Repo } from "./github";
 import logo from "../logo.svg";
 import "./style.css";
@@ -44,7 +50,24 @@ function App() {
   const [account, setAccount] = useState<Account>(demo);
   const vault = useVault(account.id);
   const pins = vault.data.pins;
-  const [repoToEdit, edit] = useState<Repo>();
+  const [repoToEdit, edit] = useState<{ repo: Repo; section: Section }>();
+  const [luna, setLuna] = useState(false);
+  useEffect(() => {
+    if (desktop)
+      invoke<boolean>("has_openai_key")
+        .then(setLuna)
+        .catch(() => setLuna(false));
+  }, []);
+  function buttons(repo: Repo) {
+    return (
+      <ProjectButtons
+        disabled={!vault.ready}
+        repo={repo}
+        project={vault.data.projects[repo.id]}
+        open={(section) => edit({ repo, section })}
+      />
+    );
+  }
   const [review, showReview] = useState(false);
   const alert = vault.proposal
     ? "Review sync changes"
@@ -223,6 +246,8 @@ function App() {
                     key={revision + "-" + repo.id}
                     repo={repo}
                     token={token}
+                    account={luna ? account.id : 0}
+                    actions={buttons(repo)}
                     editing={editing}
                     previous={pinned[i - 1]?.id}
                     next={pinned[i + 1]?.id}
@@ -262,6 +287,7 @@ function App() {
             <span>Language</span>
             <span>Stars</span>
             <span>Updated</span>
+            <span>Keys</span>
             <span>Notes</span>
             <span>Pin</span>
           </div>
@@ -296,15 +322,7 @@ function App() {
                   {repo.stargazers_count.toLocaleString()}
                 </div>
                 <time>{age(repo.pushed_at) || "—"}</time>
-                <button
-                  className={vault.data.projects[repo.id] ? "active" : ""}
-                  aria-label={"Project notes for " + repo.full_name}
-                  title="Project notes and API keys"
-                  disabled={!vault.ready}
-                  onClick={() => edit(repo)}
-                >
-                  <NotebookPen size={17} />
-                </button>
+                {buttons(repo)}
                 <PinButton
                   repo={repo}
                   active={active}
@@ -324,7 +342,8 @@ function App() {
       </main>
       {repoToEdit && (
         <Editor
-          repo={repoToEdit}
+          repo={repoToEdit.repo}
+          section={repoToEdit.section}
           vault={vault}
           demo={!account.id}
           close={() => edit(undefined)}
@@ -407,6 +426,7 @@ function App() {
             </button>
           </div>
         </form>
+        <LunaSettings enabled={luna} change={setLuna} />
         <SyncSettings
           key={account.id}
           account={account.id}

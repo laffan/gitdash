@@ -97,3 +97,13 @@ test("corrupt files cannot be replaced by local edits", async () => {
   );
   assert.equal(file.raw, "broken");
 });
+
+test("one notes field preserves both existing entries and keeps credentials separate", async () => {
+  const { notes, withNotes } = await import("../src/vault.ts");
+  const before = current.projects[1];
+  assert.equal(notes(before), "fix\n\nv1");
+  const after = withNotes(before, "one text box");
+  assert.equal(notes(after), "one text box");
+  assert.deepEqual(after.keys, before.keys);
+  assert.equal(notes(withNotes(after, "")), "");
+});

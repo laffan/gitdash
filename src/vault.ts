@@ -158,3 +158,12 @@ export async function reconcile(
   await io.write(raw, await seal(account, password, current));
   return null;
 }
+
+// Keep the original sync schema readable on older devices.
+export function notes(project: Project) {
+  return [project.bugs, project.revisions].filter(Boolean).join("\n\n");
+}
+
+export function withNotes(project: Project, text: string): Project {
+  return { ...project, bugs: "", revisions: text };
+}

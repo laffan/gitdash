@@ -1,6 +1,7 @@
 export type Repo = {
   id: number;
   full_name: string;
+  default_branch?: string;
   name: string;
   private: boolean;
   language: string | null;
