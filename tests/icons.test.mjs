@@ -21,13 +21,13 @@ test("Luna prioritizes application icons and keeps identifying paths out of mode
     /client|sunrise|confidential|delete/,
   );
 });
-test("Luna ignores dependencies, oversized blobs, source files and invalid object IDs", () => {
+test("Luna ignores dependencies, empty files, source files and invalid object IDs", () => {
   assert.deepEqual(
     candidates(
       [
         image("vendor/icon.png"),
         image("logo.js"),
-        image("appicon.png", { size: 524289 }),
+        image("appicon.png", { size: 0 }),
         image("icon.svg", { sha: "bad" }),
         image("icon.ico", { type: "tree" }),
       ],
@@ -67,4 +67,9 @@ test("instructions bring otherwise unrecognized images into consideration withou
   const [match] = candidates([asset], "sample", "please use the mascot");
   assert.match(match.hint, /mascot/);
   assert.doesNotMatch(match.hint, /private-folder/);
+});
+
+test("Luna includes large icon files", () => {
+  const icon = image("appicon.png", { size: 8 * 1024 * 1024 });
+  assert.equal(candidates([icon], "demo")[0].sha, icon.sha);
 });

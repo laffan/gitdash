@@ -35,7 +35,7 @@ GitDash scans the GitHub file tree locally. For a repository with suitable image
 Click a pinned repository’s icon to change it.
 
 - **Ask Luna** sends your instructions to OpenAI along with image hints. Try “Use the dark iOS app icon.” Avoid including secrets.
-- **File path** uses the exact path from the default branch, such as `src-tauri/icons/128x128.png`. Only GitHub receives the path. This works without an OpenAI key. Supported files are PNG, SVG, ICO, JPEG and WebP up to 512 KiB.
+- **File path** uses the exact path from the default branch, such as `src-tauri/icons/128x128.png`. Only GitHub receives the path. This works without an OpenAI key. Supported files are PNG, SVG, ICO, JPEG and WebP.
 - **Use original icon** restores the built-in symbol for this repository. Choose **Use repository icon** to switch back. Corrections and icon preferences are saved per account and repository on this device, outside the shared sync file.
 
 ## iPad trackpad input

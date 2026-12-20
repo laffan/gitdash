@@ -35,7 +35,6 @@ export function candidates(tree: Asset[], repoName: string, instruction = "") {
     if (
       file.type !== "blob" ||
       file.size <= 0 ||
-      file.size > 524288 ||
       !Object.hasOwn(formats, ext) ||
       !validSha(file.sha)
     )

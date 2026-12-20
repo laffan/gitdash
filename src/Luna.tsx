@@ -113,8 +113,9 @@ async function find(repo: Repo, token: string, account: number) {
   try {
     const cache = JSON.parse(localStorage.getItem(key) ?? "null");
     if (cache?.until > Date.now()) {
-      if (cache.choice === null) return;
-      if (validSha(cache.choice.sha) && validMime(cache.choice.mime))
+      // Retry older misses that may have skipped large icons.
+      if (cache.choice === null && cache.version === 2) return;
+      if (validSha(cache.choice?.sha) && validMime(cache.choice.mime))
         chosen = cache.choice;
     }
   } catch {
@@ -126,6 +127,7 @@ async function find(repo: Repo, token: string, account: number) {
       localStorage.setItem(
         key,
         JSON.stringify({
+          version: 2,
           choice: chosen ?? null,
           until: Date.now() + 86400000 * 7,
         }),
@@ -188,10 +190,8 @@ async function imageUrl(token: string, base: string, chosen: Choice) {
   const blob = await request<{
     encoding: string;
     content: string;
-    size: number;
-  }>(token, base + "blobs/" + chosen.sha, AbortSignal.timeout(8000));
-  if (blob.encoding !== "base64" || blob.size > 524288)
-    throw Error("Invalid icon");
+  }>(token, base + "blobs/" + chosen.sha);
+  if (blob.encoding !== "base64" || !blob.content) throw Error("Invalid icon");
   return "data:" + chosen.mime + ";base64," + blob.content.replace(/\s/g, "");
 }
 
@@ -308,13 +308,8 @@ export function Icon({
           token,
           base + "/contents/" + path.encoded,
         );
-        if (
-          file.type !== "file" ||
-          !validSha(file.sha) ||
-          file.size <= 0 ||
-          file.size > 524288
-        )
-          throw Error("Choose an image file up to 512 KiB.");
+        if (file.type !== "file" || !validSha(file.sha) || file.size <= 0)
+          throw Error("Choose a non-empty image file.");
         choice = { mime: path.mime, sha: file.sha };
       } else {
         choice = await suggest(repo, token, base + "/git/", text);
