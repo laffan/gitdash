@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  notes,
+  updateProject,
   localKey,
   localState,
   randomKey,
@@ -112,6 +114,49 @@ function createVault(account: number) {
   function check() {
     return view.ready ? run(() => inspect()) : load();
   }
+  function edit(change: (data: Data) => Data) {
+    return run(async () => {
+      if (!view.ready) throw Error("Unlock local data before editing.");
+      const before = view.data;
+      await persist({ data: change(before), config: view.config });
+      // A failed cloud write must leave the local edit intact.
+      try {
+        await inspect(before);
+      } catch (err) {
+        publish({ error: "Saved locally. " + String(err) });
+      }
+    });
+  }
+  // Drafts live across card remounts and are never written outside the vault.
+  const drafts = new Map<
+    number,
+    { text: string; timer?: number; saving?: Promise<boolean> }
+  >();
+  function note(id: number) {
+    const project = view.data.projects[id];
+    return drafts.get(id)?.text ?? (project ? notes(project) : "");
+  }
+  function stageNote(id: number, text: string) {
+    window.clearTimeout(drafts.get(id)?.timer);
+    drafts.set(id, {
+      text,
+      timer: window.setTimeout(() => flushNote(id), 450),
+    });
+  }
+  function flushNote(id: number) {
+    const draft = drafts.get(id);
+    if (!draft) return Promise.resolve(true);
+    window.clearTimeout(draft.timer);
+    if (!draft.saving)
+      draft.saving = edit((data) => updateProject(data, id, draft.text)).then(
+        (ok) => {
+          if (ok && drafts.get(id) === draft) drafts.delete(id);
+          draft.saving = undefined;
+          return ok;
+        },
+      );
+    return draft.saving;
+  }
   return {
     subscribe: (fn: () => void) => {
       listeners.add(fn);
@@ -122,18 +167,10 @@ function createVault(account: number) {
     get: () => view,
     load,
     check,
-    edit: (change: (data: Data) => Data) =>
-      run(async () => {
-        if (!view.ready) throw Error("Unlock local data before editing.");
-        const before = view.data;
-        await persist({ data: change(before), config: view.config });
-        // A failed cloud write must leave the local edit intact.
-        try {
-          await inspect(before);
-        } catch (err) {
-          publish({ error: "Saved locally. " + String(err) });
-        }
-      }),
+    edit,
+    note,
+    stageNote,
+    flushNote,
     configure: (password: string) =>
       run(async () => {
         if (!device || !view.ready)
@@ -166,7 +203,12 @@ function createVault(account: number) {
           await reconcile(file(config), account, config.password, data, {
             review,
           });
-          if (useFile) await persist({ data, config });
+          if (useFile) {
+            await persist({ data, config });
+            for (const draft of drafts.values())
+              window.clearTimeout(draft.timer);
+            drafts.clear();
+          }
           publish({ proposal: null });
         } catch (err) {
           await inspect();

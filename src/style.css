@@ -565,11 +565,11 @@ textarea {
   margin-right: 11px;
   border-radius: 8px;
 }
-.cardhead button {
+.cardhead > button {
   padding: 6px;
   flex: none;
 }
-.cardhead button:not(.active):not(:hover) {
+.cardhead > button:not(.active):not(:hover) {
   color: #768096;
 }
 .keyheading,
@@ -613,7 +613,7 @@ form.sync-settings input {
   .name span {
     display: none;
   }
-  .cardhead button {
+  .cardhead > button {
     padding: 5px;
   }
   .cardhead a {
@@ -622,4 +622,119 @@ form.sync-settings input {
   article {
     padding-inline: 12px;
   }
+}
+.cardTabs {
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  margin-top: 12px;
+  border-bottom: 1px solid #ebedf2;
+}
+.cardTabs button {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 7px 1px 9px;
+  color: var(--muted);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.cardTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.cardTabs button:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.inlineNotes,
+.history {
+  margin: 10px 0;
+  height: 105px;
+  flex: none;
+}
+.inlineNotes {
+  position: relative;
+}
+.inlineNotes textarea {
+  font-size: 13px;
+  line-height: 1.6;
+  resize: none;
+  margin: 0;
+  padding: 3px 27px 4px 1px;
+  border: none;
+  border-radius: 3px;
+  height: 100%;
+  color: #3b4256;
+}
+.inlineNotes textarea:focus {
+  outline: 2px solid #e4e0ff;
+  outline-offset: 2px;
+}
+.inlineNotes textarea::placeholder {
+  color: #9198a9;
+}
+.inlineNotes button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 5px;
+  color: #747d93;
+}
+.inlineNotes button:hover {
+  color: var(--accent);
+}
+.project.expanded {
+  width: min(840px, 94vw);
+}
+.expanded textarea {
+  height: 55vh;
+  resize: none;
+}
+.cardhead .iconTrigger {
+  padding: 0;
+  margin-right: 11px;
+  border-radius: 10px;
+}
+.iconTrigger:hover {
+  outline: 2px solid #d9d5fd;
+  outline-offset: 2px;
+}
+.iconTrigger .mark,
+.iconTrigger .appicon {
+  margin: 0;
+}
+.iconPopup {
+  margin: 0;
+  width: min(325px, 94vw);
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 42px #13182726;
+}
+.iconPopup::backdrop {
+  background: #13182712;
+}
+.iconPopup > div {
+  padding: 15px 18px;
+}
+.iconPopup section {
+  margin: 0;
+}
+.iconPopup h2 {
+  font-size: 16px;
+}
+.iconPopup .cardTabs {
+  margin: 5px 0;
+}
+.iconPopup p {
+  font-size: 12px;
+  margin: 9px 0 14px;
+}
+.iconPopup .primary {
+  width: 100%;
+  padding: 9px;
+}
+.iconPopup .restore {
+  margin: 9px auto 0;
+  font-size: 12px;
 }

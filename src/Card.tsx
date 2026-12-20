@@ -84,6 +84,9 @@ export function PinButton({
   );
 }
 type Props = {
+  notes: ReactNode;
+  luna: boolean;
+  revision: number;
   actions: ReactNode;
   account: number;
   repo: Repo;
@@ -95,6 +98,9 @@ type Props = {
   editing: boolean;
 };
 export function Card({
+  notes,
+  luna,
+  revision,
   actions,
   account,
   repo,
@@ -105,6 +111,7 @@ export function Card({
   next,
   editing,
 }: Props) {
+  const [activity, setActivity] = useState(false);
   const [commits, setCommits] = useState<Commit[]>();
   const [release, setRelease] = useState<Release | null | "error">();
   const [error, setError] = useState("");
@@ -112,6 +119,9 @@ export function Card({
   const { id, name, full_name } = repo;
   const Symbol = [Orbit, Zap, Layers, Box, Triangle, Hexagon][id % 6];
   useEffect(() => {
+    setError("");
+    setCommits(undefined);
+    setRelease(undefined);
     if (!token) {
       const data = sample(id);
       setCommits(data.commits);
@@ -132,7 +142,7 @@ export function Card({
         if (!signal.aborted) setRelease("error");
       });
     return () => controller.abort();
-  }, [token, id, full_name]);
+  }, [token, id, full_name, revision]);
   return (
     <article
       className={over ? "over" : ""}
@@ -149,7 +159,13 @@ export function Card({
       }}
     >
       <div className="cardhead">
-        <Icon key={account} account={account} token={token} repo={repo}>
+        <Icon
+          key={account + "-" + luna}
+          enabled={luna}
+          account={account}
+          token={token}
+          repo={repo}
+        >
           <Symbol size={21} />
         </Icon>
         <Link repo={repo} title={full_name}>
@@ -194,28 +210,40 @@ export function Card({
           </>
         )}
       </div>
-      <div className="history">
-        {error ? (
-          <span>{error}</span>
-        ) : !commits ? (
-          "Loading commits…"
-        ) : !commits.length ? (
-          "No commits yet"
-        ) : (
-          commits.map(({ commit, sha }) => (
-            <Link
-              key={sha}
-              repo={repo}
-              path={token ? "/commit/" + sha : "/commits"}
-              title={commit.message}
-            >
-              <GitCommitHorizontal size={16} />
-              <span>{commit.message.split("\n")[0]}</span>
-              <time>{age(commit.committer?.date)}</time>
-            </Link>
-          ))
-        )}
+      <div className="cardTabs" role="group" aria-label={"View for " + name}>
+        <button aria-pressed={!activity} onClick={() => setActivity(false)}>
+          Notes
+        </button>
+        <button aria-pressed={activity} onClick={() => setActivity(true)}>
+          Commits
+        </button>
       </div>
+      {!activity ? (
+        notes
+      ) : (
+        <div className="history">
+          {error ? (
+            <span>{error}</span>
+          ) : !commits ? (
+            "Loading commits…"
+          ) : !commits.length ? (
+            "No commits yet"
+          ) : (
+            commits.map(({ commit, sha }) => (
+              <Link
+                key={sha}
+                repo={repo}
+                path={token ? "/commit/" + sha : "/commits"}
+                title={commit.message}
+              >
+                <GitCommitHorizontal size={16} />
+                <span>{commit.message.split("\n")[0]}</span>
+                <time>{age(commit.committer?.date)}</time>
+              </Link>
+            ))
+          )}
+        </div>
+      )}
       <footer>
         {release === "error" ? (
           <span>Releases unavailable</span>

@@ -3,6 +3,7 @@ import { CopyKey } from "./Luna";
 import {
   KeyRound,
   NotebookPen,
+  Maximize2,
   Eye,
   EyeOff,
   FolderOpen,
@@ -11,7 +12,13 @@ import {
   X,
 } from "lucide-react";
 import type { Vault } from "./useVault";
-import { notes, withNotes, type Data, type Project } from "./vault";
+import {
+  notes,
+  updateProject,
+  withNotes,
+  type Data,
+  type Project,
+} from "./vault";
 import type { Account, Repo } from "./github";
 
 function Modal({
@@ -19,11 +26,13 @@ function Modal({
   close,
   children,
   wide = false,
+  expanded = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   wide?: boolean;
+  expanded?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -34,7 +43,9 @@ function Modal({
       ref={ref}
       aria-label={title}
       onClose={close}
-      className={wide ? "comparison" : "project"}
+      className={
+        wide ? "comparison" : expanded ? "project expanded" : "project"
+      }
     >
       <section>
         <h2>{title}</h2>
@@ -83,6 +94,57 @@ export function ProjectButtons({
     </>
   );
 }
+export function InlineNotes({
+  vault,
+  repo,
+  expand,
+}: {
+  vault: Vault;
+  repo: Repo;
+  expand: () => void;
+}) {
+  const id = repo.id;
+  const [, render] = useState(0);
+  const flush = vault.flushNote;
+  useEffect(() => {
+    function save() {
+      void flush(id);
+    }
+    function onVisibility() {
+      if (document.hidden) save();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [id, flush]);
+  return (
+    <div className="inlineNotes">
+      <textarea
+        aria-label={"Notes for " + repo.full_name}
+        disabled={!vault.ready}
+        placeholder="Add a note…"
+        value={vault.note(id)}
+        onChange={(e) => {
+          vault.stageNote(id, e.target.value);
+          render((n) => n + 1);
+        }}
+        onBlur={() => void flush(id)}
+      />
+      <button
+        type="button"
+        title="Expand notes"
+        aria-label={"Expand notes for " + repo.full_name}
+        onClick={expand}
+      >
+        <Maximize2 size={15} />
+      </button>
+    </div>
+  );
+}
 export function Editor({
   section,
   vault,
@@ -96,7 +158,9 @@ export function Editor({
   demo: boolean;
   section: Section;
 }) {
-  const [draft, set] = useState(vault.data.projects[repo.id] ?? empty);
+  const [draft, set] = useState(() =>
+    withNotes(vault.data.projects[repo.id] ?? empty, vault.note(repo.id)),
+  );
   const [visible, show] = useState(false);
   function update(index: number, changes: Partial<Project["keys"][number]>) {
     set({
@@ -107,7 +171,7 @@ export function Editor({
     });
   }
   return (
-    <Modal title={repo.full_name} close={close}>
+    <Modal expanded={section === "notes"} title={repo.full_name} close={close}>
       {demo && (
         <p>
           Demo notes last for this session. Connect GitHub in GitDash to save
@@ -117,16 +181,14 @@ export function Editor({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (
-            await vault.edit((data) => {
-              const projects = { ...data.projects };
-              if (!draft.bugs && !draft.revisions && !draft.keys.length)
-                delete projects[repo.id];
-              else projects[repo.id] = draft;
-              return { ...data, projects };
-            })
-          )
-            close();
+          if (section === "notes") vault.stageNote(repo.id, notes(draft));
+          const ok =
+            section === "notes"
+              ? await vault.flushNote(repo.id)
+              : await vault.edit((data) =>
+                  updateProject(data, repo.id, draft.keys),
+                );
+          if (ok) close();
         }}
       >
         {section === "notes" ? (

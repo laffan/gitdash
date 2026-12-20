@@ -167,3 +167,20 @@ export function notes(project: Project) {
 export function withNotes(project: Project, text: string): Project {
   return { ...project, bugs: "", revisions: text };
 }
+
+// Apply only the field being edited, even if another save was queued first.
+export function updateProject(
+  data: Data,
+  id: number,
+  patch: string | Project["keys"],
+): Data {
+  const projects = { ...data.projects };
+  const current = projects[id] ?? { bugs: "", revisions: "", keys: [] };
+  const next =
+    typeof patch === "string"
+      ? withNotes(current, patch)
+      : { ...current, keys: patch };
+  if (!notes(next) && !next.keys.length) delete projects[id];
+  else projects[id] = next;
+  return { ...data, projects };
+}

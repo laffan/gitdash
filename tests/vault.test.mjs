@@ -1,3 +1,4 @@
+import { updateProject, notes as projectNotes } from "../src/vault.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -106,4 +107,15 @@ test("one notes field preserves both existing entries and keeps credentials sepa
   assert.equal(notes(after), "one text box");
   assert.deepEqual(after.keys, before.keys);
   assert.equal(notes(withNotes(after, "")), "");
+});
+
+test("queued edits to inline notes and keys preserve each other", () => {
+  const data = updateProject(current, 1, "New text");
+  const keys = [{ label: "test", value: "example" }];
+  const edited = updateProject(data, 1, keys);
+  assert.equal(projectNotes(edited.projects[1]), "New text");
+  const cleared = updateProject(edited, 1, "");
+  assert.deepEqual(cleared.projects[1].keys, keys);
+  assert.deepEqual(updateProject(cleared, 1, []).projects, {});
+  assert.equal(current.projects[1].bugs, "fix");
 });

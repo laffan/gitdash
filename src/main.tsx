@@ -22,6 +22,7 @@ import { demo } from "./demo";
 import { useVault } from "./useVault";
 import { LunaSettings } from "./Luna";
 import {
+  InlineNotes,
   ProjectButtons,
   type Section,
   Editor,
@@ -129,7 +130,7 @@ function App() {
       if (
         e.key === "/" &&
         !document.querySelector("dialog[open]") &&
-        document.activeElement !== search.current
+        !document.activeElement?.matches("input, textarea, [contenteditable]")
       ) {
         e.preventDefault();
         search.current?.focus();
@@ -243,10 +244,19 @@ function App() {
               <div className="grid">
                 {pinned.map((repo, i) => (
                   <Card
-                    key={revision + "-" + repo.id}
+                    key={account.id + "-" + repo.id}
+                    revision={revision}
                     repo={repo}
                     token={token}
-                    account={luna ? account.id : 0}
+                    account={account.id}
+                    luna={luna}
+                    notes={
+                      <InlineNotes
+                        vault={vault}
+                        repo={repo}
+                        expand={() => edit({ repo, section: "notes" })}
+                      />
+                    }
                     actions={buttons(repo)}
                     editing={editing}
                     previous={pinned[i - 1]?.id}
@@ -258,7 +268,7 @@ function App() {
               </div>
             ) : (
               <div className="empty">
-                <Pin size={18} /> Pin a repository below to see its commits and
+                <Pin size={18} /> Pin a repository to see notes, commits and
                 releases here.
               </div>
             )}

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Check, Copy, Moon } from "lucide-react";
+import { Check, Copy, Moon, X, RotateCcw } from "lucide-react";
 import { request, type Repo } from "./github";
-import { candidates, validSha, validMime, type Asset } from "./icons";
+import { iconPath, candidates, validSha, validMime, type Asset } from "./icons";
 
 export function CopyKey({ value, label }: { value?: string; label: string }) {
   const [status, set] = useState("");
@@ -121,20 +121,7 @@ async function find(repo: Repo, token: string, account: number) {
     /* Ignore malformed cache entries. */
   }
   if (!chosen) {
-    const ref = encodeURIComponent(repo.default_branch || "HEAD");
-    const { tree } = await request<{ tree: Asset[] }>(
-      token,
-      base + "trees/" + ref + "?recursive=1",
-      AbortSignal.timeout(10000),
-    );
-    const assets = candidates(tree, repo.name);
-    const index = assets.length
-      ? await invoke<number | null>("select_icon", {
-          candidates: assets.map((a) => a.hint),
-        })
-      : null;
-    const asset = index === null ? undefined : assets[index];
-    if (asset) chosen = { sha: asset.sha, mime: asset.mime };
+    chosen = await suggest(repo, token, base);
     try {
       localStorage.setItem(
         key,
@@ -149,14 +136,7 @@ async function find(repo: Repo, token: string, account: number) {
   }
   if (!chosen) return;
   try {
-    const blob = await request<{
-      encoding: string;
-      content: string;
-      size: number;
-    }>(token, base + "blobs/" + chosen.sha, AbortSignal.timeout(8000));
-    if (blob.encoding !== "base64" || blob.size > 524288)
-      throw Error("Invalid icon");
-    return "data:" + chosen.mime + ";base64," + blob.content.replace(/\s/g, "");
+    return await imageUrl(token, base, chosen);
   } catch (err) {
     localStorage.removeItem(key);
     throw err;
@@ -182,49 +162,305 @@ function lookup(repo: Repo, token: string, account: number) {
   return task;
 }
 
+async function suggest(
+  repo: Repo,
+  token: string,
+  base: string,
+  instruction?: string,
+) {
+  const ref = encodeURIComponent(repo.default_branch || "HEAD");
+  const { tree } = await request<{ tree: Asset[] }>(
+    token,
+    base + "trees/" + ref + "?recursive=1",
+    AbortSignal.timeout(10000),
+  );
+  const assets = candidates(tree, repo.name, instruction);
+  const index = assets.length
+    ? await invoke<number | null>("select_icon", {
+        instruction,
+        candidates: assets.map((a) => a.hint),
+      })
+    : null;
+  const asset = index === null ? undefined : assets[index];
+  return asset ? { sha: asset.sha, mime: asset.mime } : undefined;
+}
+async function imageUrl(token: string, base: string, chosen: Choice) {
+  const blob = await request<{
+    encoding: string;
+    content: string;
+    size: number;
+  }>(token, base + "blobs/" + chosen.sha, AbortSignal.timeout(8000));
+  if (blob.encoding !== "base64" || blob.size > 524288)
+    throw Error("Invalid icon");
+  return "data:" + chosen.mime + ";base64," + blob.content.replace(/\s/g, "");
+}
+
+type Preference = { original?: boolean; choice?: Choice };
+function preference(key: string): Preference {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+    return {
+      original: saved.original === true,
+      choice:
+        validSha(saved.choice?.sha) && validMime(saved.choice?.mime)
+          ? saved.choice
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 export function Icon({
   repo,
   token,
   account,
+  enabled,
   children,
 }: {
   repo: Repo;
   token: string;
   account: number;
+  enabled: boolean;
   children: ReactNode;
 }) {
+  const key = "iconPreference:" + account + ":" + repo.id;
+  const base = "/repos/" + repo.full_name;
+  const [pref, setPref] = useState(() => preference(key));
   const [url, set] = useState<string>();
   const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const [mode, choose] = useState<"instructions" | "path">(
+    enabled ? "instructions" : "path",
+  );
+  const [input, setInput] = useState("");
+  const popup = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const verified = useRef<{ sha: string; url: string } | null>(null);
+  const generation = useRef(0);
   useEffect(() => {
-    let alive = true;
-    if (token && account)
-      lookup(repo, token, account)
-        .then((value) => {
-          if (alive) set(value);
-        })
-        .catch((err) => {
-          if (alive)
-            fail(
-              typeof err === "string" ? err : "Luna could not load an icon.",
-            );
-        });
+    const id = ++generation.current;
+    if (!token || pref.original) return;
+    if (pref.choice && verified.current?.sha === pref.choice.sha) {
+      set(verified.current.url);
+      return;
+    }
+    const load = pref.choice
+      ? imageUrl(token, base + "/git/", pref.choice)
+      : enabled
+        ? lookup(repo, token, account)
+        : null;
+    load
+      ?.then((value) => {
+        if (id === generation.current) set(value);
+      })
+      .catch((err) => {
+        if (id === generation.current)
+          fail(
+            typeof err === "string"
+              ? err
+              : "Could not load this repository icon.",
+          );
+      });
     return () => {
-      alive = false;
+      generation.current++;
     };
-  }, [repo, token, account]);
-  return url ? (
-    <img
-      src={url}
-      alt=""
-      className="appicon"
-      onError={() => {
-        set(undefined);
-        fail("Luna could not display this icon.");
-      }}
-    />
-  ) : (
-    <div className={"mark color" + (repo.id % 6)} title={error || undefined}>
-      {children}
-    </div>
+  }, [repo, token, account, enabled, base, pref]);
+  function open() {
+    const dialog = popup.current!,
+      rect = trigger.current!.getBoundingClientRect();
+    dialog.showModal();
+    dialog.style.maxHeight = Math.max(160, window.innerHeight - 16) + "px";
+    dialog.style.left =
+      Math.max(
+        8,
+        Math.min(rect.left, window.innerWidth - dialog.offsetWidth - 8),
+      ) + "px";
+    dialog.style.top =
+      Math.max(
+        8,
+        Math.min(
+          rect.bottom + 6,
+          window.innerHeight - dialog.offsetHeight - 62,
+        ),
+      ) + "px";
+    dialog.querySelector("input")?.focus();
+  }
+  function apply(next: Preference) {
+    localStorage.setItem(key, JSON.stringify(next));
+    generation.current++;
+    setPref(next);
+    fail("");
+    setInput("");
+    popup.current?.close();
+  }
+  async function correct() {
+    const text = input.trim();
+    if (!text) return;
+    const id = ++generation.current;
+    wait(true);
+    fail("");
+    try {
+      let choice: Choice | undefined;
+      if (mode === "path") {
+        const path = iconPath(text);
+        const file = await request<Asset>(
+          token,
+          base + "/contents/" + path.encoded,
+        );
+        if (
+          file.type !== "file" ||
+          !validSha(file.sha) ||
+          file.size <= 0 ||
+          file.size > 524288
+        )
+          throw Error("Choose an image file up to 512 KiB.");
+        choice = { mime: path.mime, sha: file.sha };
+      } else {
+        choice = await suggest(repo, token, base + "/git/", text);
+        if (!choice)
+          throw Error(
+            "No matching icon. Try another description or an exact path.",
+          );
+      }
+      const image = new Image();
+      image.src = await imageUrl(token, base + "/git/", choice);
+      await image.decode();
+      if (id === generation.current) {
+        apply({ choice });
+        verified.current = { sha: choice.sha, url: image.src };
+        set(image.src);
+      }
+    } catch (err) {
+      if (id === generation.current)
+        fail(err instanceof Error ? err.message : String(err));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <button
+        className="iconTrigger"
+        ref={trigger}
+        aria-label={"Change icon for " + repo.full_name}
+        title="Change repository icon"
+        onClick={open}
+      >
+        {url && !pref.original ? (
+          <img
+            src={url}
+            className="appicon"
+            alt=""
+            onError={() => {
+              set(undefined);
+              fail("Could not display this image.");
+            }}
+          />
+        ) : (
+          <span className={"mark color" + (repo.id % 6)}>{children}</span>
+        )}
+      </button>
+      <dialog
+        ref={popup}
+        className="iconPopup"
+        aria-label="Repository icon"
+        onClose={() => {
+          if (busy) generation.current++;
+        }}
+        onClick={(e) => {
+          if (e.target === popup.current) popup.current.close();
+        }}
+      >
+        <div>
+          <section>
+            <h2>Repository icon</h2>
+            <button
+              aria-label="Close"
+              className="right"
+              onClick={() => popup.current?.close()}
+            >
+              <X size={16} />
+            </button>
+          </section>
+          {token ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void correct();
+              }}
+            >
+              <div className="cardTabs">
+                {(["instructions", "path"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={mode === value}
+                    onClick={() => {
+                      choose(value);
+                      setInput("");
+                      fail("");
+                    }}
+                  >
+                    {value === "path" ? "File path" : "Ask Luna"}
+                  </button>
+                ))}
+              </div>
+              <input
+                required
+                aria-label={
+                  mode === "path"
+                    ? "Repository image path"
+                    : "Icon instructions"
+                }
+                maxLength={mode === "path" ? 1024 : 300}
+                disabled={busy || (!enabled && mode === "instructions")}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={
+                  mode === "path"
+                    ? "assets/logo.png"
+                    : "Try the dark iOS app icon"
+                }
+              />
+              <p>
+                {mode === "path"
+                  ? "Use a path from the repository root. Only GitHub receives this path."
+                  : enabled
+                    ? "Your instructions will be sent to OpenAI. Leave out secrets."
+                    : "Add an OpenAI key in Settings to use Luna."}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy || !input.trim()}>
+                {busy
+                  ? "Checking…"
+                  : mode === "path"
+                    ? "Use image"
+                    : "Try with Luna"}
+              </button>
+            </form>
+          ) : (
+            <p>Connect GitHub to choose a repository image or ask Luna.</p>
+          )}
+          {(enabled || pref.choice) && (
+            <button
+              className="restore"
+              disabled={busy}
+              onClick={() => {
+                try {
+                  apply({ ...pref, original: !pref.original });
+                } catch {
+                  fail("Could not save icon preference.");
+                }
+              }}
+            >
+              <RotateCcw size={14} />
+              {pref.original ? "Use repository icon" : "Use original icon"}
+            </button>
+          )}
+        </div>
+      </dialog>
+    </>
   );
 }
