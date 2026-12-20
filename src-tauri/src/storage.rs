@@ -1,5 +1,6 @@
 use keyring::{Entry, Error};
 use std::path::PathBuf;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
@@ -18,6 +19,13 @@ pub async fn device_key(account: u64, candidate: Option<String>) -> Result<Strin
     }
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn choose_folder() -> Result<Option<PathBuf>, String> {
+    Err("Choosing a sync folder is only supported on desktop.".into())
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn choose_folder(app: tauri::AppHandle) -> Result<Option<PathBuf>, String> {
     app.dialog()
