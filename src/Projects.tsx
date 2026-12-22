@@ -1,9 +1,12 @@
 import { useRef, useState, useEffect, type ReactNode } from "react";
+import { Markdown } from "./Markdown";
+import type { EditorView } from "@codemirror/view";
 import { CopyKey } from "./Luna";
 import {
   KeyRound,
   NotebookPen,
   Maximize2,
+  CornerDownLeft,
   Eye,
   EyeOff,
   FolderOpen,
@@ -15,6 +18,7 @@ import type { Vault } from "./useVault";
 import {
   notes,
   updateProject,
+  removeProject,
   withNotes,
   type Data,
   type Project,
@@ -94,13 +98,76 @@ export function ProjectButtons({
     </>
   );
 }
+export type NoteTarget = Pick<Repo, "id" | "full_name">;
+export function ProjectCard({
+  vault,
+  id,
+  controls,
+  focus,
+  expand,
+}: {
+  vault: Vault;
+  id: number;
+  controls: ReactNode;
+  focus: boolean;
+  expand: (repo: NoteTarget) => void;
+}) {
+  const saved = vault.title(id);
+  const [, render] = useState(0);
+  const [confirming, confirm] = useState(false);
+  const repo = { id, full_name: saved || "Untitled project" };
+  return (
+    <article className="standalone">
+      <div className="cardhead">
+        <input
+          aria-label="Project title"
+          placeholder="Project title"
+          autoFocus={focus}
+          value={saved}
+          onChange={(e) => {
+            vault.stageNote(id, vault.note(id), e.target.value);
+            render((n) => n + 1);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          onBlur={() => void vault.flushNote(id)}
+        />
+        <button
+          title="Delete project"
+          aria-label={"Delete " + repo.full_name}
+          onClick={() => confirm(true)}
+        >
+          <Trash2 size={16} />
+        </button>
+        {controls}
+      </div>
+      <InlineNotes vault={vault} repo={repo} expand={() => expand(repo)} />
+      {confirming && (
+        <Modal title="Delete project?" close={() => confirm(false)}>
+          <p>This will delete {repo.full_name} and its notes.</p>
+          <div className="actions">
+            <button onClick={() => confirm(false)}>Cancel</button>
+            <button
+              className="primary"
+              disabled={vault.busy}
+              onClick={() => vault.edit((data) => removeProject(data, id))}
+            >
+              Delete project
+            </button>
+          </div>
+        </Modal>
+      )}
+    </article>
+  );
+}
 export function InlineNotes({
   vault,
   repo,
   expand,
 }: {
   vault: Vault;
-  repo: Repo;
+  repo: NoteTarget;
   expand: () => void;
 }) {
   const id = repo.id;
@@ -123,13 +190,12 @@ export function InlineNotes({
   }, [id, flush]);
   return (
     <div className="inlineNotes">
-      <textarea
-        aria-label={"Notes for " + repo.full_name}
+      <Markdown
+        label={"Notes for " + repo.full_name}
         disabled={!vault.ready}
-        placeholder="Add a note…"
         value={vault.note(id)}
-        onChange={(e) => {
-          vault.stageNote(id, e.target.value);
+        onChange={(text) => {
+          vault.stageNote(id, text);
           render((n) => n + 1);
         }}
         onBlur={() => void flush(id)}
@@ -153,11 +219,12 @@ export function Editor({
   demo,
 }: {
   vault: Vault;
-  repo: Repo;
+  repo: NoteTarget;
   close: () => void;
   demo: boolean;
   section: Section;
 }) {
+  const editor = useRef<EditorView | null>(null);
   const [draft, set] = useState(() =>
     withNotes(vault.data.projects[repo.id] ?? empty, vault.note(repo.id)),
   );
@@ -192,15 +259,34 @@ export function Editor({
         }}
       >
         {section === "notes" ? (
-          <label className="editorTitle">
-            <NotebookPen size={16} /> Notes
-            <textarea
-              rows={10}
-              placeholder="Write notes for this project…"
+          <>
+            <div className="editorTitle">
+              <NotebookPen size={16} /> Notes
+              <button
+                type="button"
+                className="right"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const view = editor.current;
+                  if (view) {
+                    view.dispatch(view.state.replaceSelection("\n"), {
+                      scrollIntoView: true,
+                    });
+                    view.focus();
+                  }
+                }}
+              >
+                <CornerDownLeft size={16} />
+                New line
+              </button>
+            </div>
+            <Markdown
+              editor={editor}
+              label="Notes"
               value={notes(draft)}
-              onChange={(e) => set(withNotes(draft, e.target.value))}
+              onChange={(text) => set(withNotes(draft, text))}
             />
-          </label>
+          </>
         ) : (
           <>
             <section>
@@ -387,7 +473,10 @@ export function Review({
   const local = vault.data;
   const remote = review?.data;
   const names = new Map(account.repos.map((r) => [r.id, r.full_name]));
-  const name = (id: number) => names.get(id) ?? "Repository #" + id;
+  const name = (id: number, data: Data) =>
+    id < 0
+      ? data.projects[id]?.title || "Untitled project"
+      : (names.get(id) ?? "Repository #" + id);
   const ids = new Set([
     ...Object.keys(local.projects),
     ...Object.keys(remote?.projects ?? {}),
@@ -400,7 +489,7 @@ export function Review({
           {!data.pins.length && <p>No pins</p>}
           {data.pins.map((id, i) => (
             <div className={other.pins[i] !== id ? "changed" : ""} key={id}>
-              {i + 1}. {name(id)}
+              {i + 1}. {name(id, data)}
             </div>
           ))}
         </div>
@@ -409,26 +498,30 @@ export function Review({
             q = other.projects[id] ?? empty;
           return (
             <div className="summary" key={id}>
-              <h3>{name(Number(id))}</h3>
+              <h3 className={p.title !== q.title ? "changed" : ""}>
+                {name(Number(id), data)}
+              </h3>
               <div className={notes(p) !== notes(q) ? "changed" : ""}>
                 Notes<pre>{notes(p) || "—"}</pre>
               </div>
-              <div
-                className={
-                  JSON.stringify(p.keys) !== JSON.stringify(q.keys)
-                    ? "changed"
-                    : ""
-                }
-              >
-                API keys
-                {!p.keys.length && <pre>—</pre>}
-                {p.keys.map((key, i) => (
-                  <pre key={i}>
-                    {key.label} · {show ? key.value : "••••••••"}{" "}
-                    {key.value !== q.keys[i]?.value ? "(different)" : ""}
-                  </pre>
-                ))}
-              </div>
+              {Number(id) >= 0 && (
+                <div
+                  className={
+                    JSON.stringify(p.keys) !== JSON.stringify(q.keys)
+                      ? "changed"
+                      : ""
+                  }
+                >
+                  API keys
+                  {!p.keys.length && <pre>—</pre>}
+                  {p.keys.map((key, i) => (
+                    <pre key={i}>
+                      {key.label} · {show ? key.value : "••••••••"}{" "}
+                      {key.value !== q.keys[i]?.value ? "(different)" : ""}
+                    </pre>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}

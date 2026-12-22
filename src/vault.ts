@@ -1,14 +1,16 @@
 import { z } from "zod";
 
 const project = z.strictObject({
+  title: z.string().optional(),
   bugs: z.string(),
   revisions: z.string(),
   keys: z.array(z.strictObject({ label: z.string(), value: z.string() })),
 });
-const id = z.number().int().nonnegative();
+// GitHub IDs are positive. Negative IDs identify independent project cards.
+const id = z.number().int();
 export const snapshot = z.strictObject({
   pins: z.array(id).refine((ids) => new Set(ids).size === ids.length),
-  projects: z.record(z.string().regex(/^(0|[1-9]\d*)$/), project),
+  projects: z.record(z.string().regex(/^(0|-?[1-9]\d*)$/), project),
 });
 export type Project = z.infer<typeof project>;
 export type Data = z.infer<typeof snapshot>;
@@ -174,13 +176,33 @@ export function updateProject(
   id: number,
   patch: string | Project["keys"],
 ): Data {
+  if (id < 0 && !data.projects[id]) return data;
   const projects = { ...data.projects };
   const current = projects[id] ?? { bugs: "", revisions: "", keys: [] };
   const next =
     typeof patch === "string"
       ? withNotes(current, patch)
       : { ...current, keys: patch };
-  if (!notes(next) && !next.keys.length) delete projects[id];
+  if (id >= 0 && !notes(next) && !next.keys.length) delete projects[id];
   else projects[id] = next;
   return { ...data, projects };
+}
+
+export function createProject(data: Data, id: number): Data {
+  if (id >= 0 || data.projects[id])
+    throw Error("Could not allocate a project ID.");
+  return {
+    ...data,
+    pins: [id, ...data.pins],
+    projects: {
+      ...data.projects,
+      [id]: { title: "", bugs: "", revisions: "", keys: [] },
+    },
+  };
+}
+export function removeProject(data: Data, id: number): Data {
+  if (id >= 0) return data;
+  const projects = { ...data.projects };
+  delete projects[id];
+  return { pins: data.pins.filter((pin) => pin !== id), projects };
 }

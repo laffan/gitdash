@@ -4,6 +4,8 @@ A small Tauri 2 desktop dashboard for GitHub. Search by repository, owner, descr
 
 ![Dashboard with illustrative demo data](docs/dashboard.png)
 
+[Dark mode preview](docs/dark.png)
+
 ## Run locally
 
 Install [Tauri's platform prerequisites](https://v2.tauri.app/start/prerequisites/), stable Rust and Node.js 24. On Linux, also install the D-Bus development headers (libdbus-1-dev on Debian) and use a desktop with an unlocked Secret Service keyring.
@@ -13,15 +15,20 @@ npm ci
 npm run tauri dev
 ```
 
-The first launch shows sample data. Choose **Connect GitHub** or the settings gear and enter a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Select the repositories you want to track and grant **Contents** read access. Metadata read access is included. Organization approval may be required.
+The first launch shows sample data. Open the settings gear and enter a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Select the repositories you want to track and grant **Contents** read access. Metadata read access is included. Organization approval may be required.
 
 GitDash lists repositories available through the authenticated user's GitHub API, including accessible collaborations and organization repositories. Fine-grained tokens are scoped to a resource owner. The desktop app stores the token in the system credential store and uses it in memory for requests to api.github.com. Disconnect in Settings to remove it. Disconnecting leaves the encrypted local project data and sync settings available when you reconnect the same account.
 
 ## Use
 
+The first successful refresh fills an encrypted repository cache. On subsequent launches you can work with the saved list while the refresh icon spins. GitDash checks GitHub in the background and writes only changed repository records. Notes, pins and keys live separately and stay editable during refresh.
+
 - Press **/** to search. Clear the search to see pinned cards again.
+- Choose **New project** for a standalone title and notes card. You can reorder it alongside repositories and delete it with the trash button. It lives in GitDash and syncs with your other project data. Update all devices before syncing standalone projects because older builds cannot read those files.
+- Notes format Markdown inline. The current line reveals its markup while you edit. Headings are bold at the normal text size. In expanded notes, **New line** inserts a line break at the caret.
+- In **Settings → Appearance**, choose **Light**, **Dark** or **Match system** (default). This preference stays on the device.
 - Pinned cards open on **Notes**. Type directly on the card. Edits save after a short pause or when you leave the field. Use the lower-right expand button for a larger editor. Choose **Commits** for the three newest default-branch commits. The latest release stays visible on both tabs.
-- Drag a card by its dotted handle, or choose **Reorder** and use the arrow buttons.
+- Drag a card by its dotted handle to open a space at the drop position, or choose **Reorder** and use the arrow buttons.
 - Use the refresh button to reload repositories, commits and releases.
 - Use the notebook icon on a card or repository row to edit **Notes**. Existing bug fixes and revision notes appear together in one text box.
 - Use the key icon to manage **API keys** separately. The copy button above each populated field works while the value stays masked. Unpinning keeps notes and keys.
@@ -47,7 +54,7 @@ The iOS build uses native indirect input and Tao’s single-window scene lifecyc
 1. In **Settings → File sync**, enter a strong, unique passphrase of at least 12 characters. Save it in your password manager.
 2. Choose a folder that your cloud provider keeps available locally, such as Dropbox or iCloud Drive. GitDash creates an encrypted `gitdash-<GitHub account ID>.json` file if none exists.
 3. Wait for the provider to finish syncing. On another computer, connect the same GitHub account, enter the same passphrase and choose the corresponding folder. The local paths can differ.
-4. If the bell beside Settings turns orange, open it to review changes or a sync error. **Keep this device** replaces the file with the local version. **Use sync file** adopts the file on this computer. Each choice applies to all pins, notes and keys together. Close the comparison to defer the decision.
+4. If the bell beside Settings turns orange, open it to review changes or a sync error. **Keep this device** replaces the file with the local version. **Use sync file** adopts the file on this computer. Each choice applies to all pins, standalone projects, notes and keys together. Close the comparison to defer the decision.
 
 ![Reviewing two versions of sample project data](docs/sync.png)
 
@@ -58,12 +65,13 @@ The desktop app uses regular filesystem paths on macOS, Windows and Linux. The c
 ### Storage
 
 - The system credential store holds a random device key for each connected account. GitDash uses AES-256-GCM to protect local project data and sync settings in webview storage. Existing local pins migrate on first use.
-- The shared file contains encrypted pin order, repository IDs, notes and API keys. It excludes GitHub login tokens, local paths and sync passphrases. Each write uses a new random salt and nonce with PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM. The file size limit is 4 MiB.
+- GitDash stores repository metadata in IndexedDB, encrypted with a key derived from your GitHub token. Disconnecting clears this cache.
+- The shared file contains encrypted pin order, repository IDs, project titles, notes and API keys. It excludes GitHub login tokens, local paths and sync passphrases. Each write uses a new random salt and nonce with PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM. The file size limit is 4 MiB.
 - Keep a backup before clearing webview storage or removing credentials. If you lose your sync passphrase, the shared file alone cannot restore your projects. A device with readable local data can create a new file in a different folder.
 
 ## Development
 
-- `npm run dev` runs a browser preview with sample activity. Demo notes are temporary. API keys, GitHub authentication and file sync require the desktop app.
+- `npm run dev` runs a browser preview with sample activity. Demo projects and notes are temporary. API keys, GitHub authentication and file sync require the desktop app.
 - `npm test` runs the GitHub client and dashboard logic tests.
 - `npm run build` checks TypeScript and builds the frontend.
 - `npm run tauri build` creates a desktop bundle for the current platform.

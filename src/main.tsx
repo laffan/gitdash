@@ -1,3 +1,4 @@
+import { Appearance } from "./Appearance";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -6,6 +7,7 @@ import {
   Bell,
   BellDot,
   RefreshCw,
+  LoaderCircle,
   Search,
   ArrowDownUp,
   Star,
@@ -14,15 +16,25 @@ import {
   X,
   ChevronDown,
   Pin,
+  Plus,
   Check,
 } from "lucide-react";
-import { getAccount, matches, reorder, type Account } from "./github";
+import {
+  getAccount,
+  reconcileAccount,
+  matches,
+  reorder,
+  type PageProgress,
+  type Account,
+} from "./github";
 import { Card, Link, PinButton, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
 import { LunaSettings } from "./Luna";
 import {
   InlineNotes,
+  ProjectCard,
+  type NoteTarget,
   ProjectButtons,
   type Section,
   Editor,
@@ -30,6 +42,9 @@ import {
   Review,
 } from "./Projects";
 import type { Repo } from "./github";
+import { readCache, writeCache, clearCache } from "./cache";
+import { Board } from "./Board";
+import { createProject } from "./vault";
 import logo from "../logo.svg";
 import "./style.css";
 
@@ -47,11 +62,35 @@ const colors: Record<string, string> = {
   Ruby: "#bb2828",
   Java: "#b07219",
 };
+function Loading({ pages }: { pages?: PageProgress }) {
+  return (
+    <main className="loading" role="status">
+      {pages ? (
+        <>
+          <progress
+            aria-label="Repository pages loaded"
+            max={pages.total}
+            value={pages.loaded}
+          />
+          <span>
+            Loading repositories · {pages.loaded} of {pages.total} pages
+          </span>
+        </>
+      ) : (
+        <>
+          <LoaderCircle className="spin" size={32} aria-hidden="true" />
+          <span>Loading repositories…</span>
+        </>
+      )}
+    </main>
+  );
+}
+
 function App() {
   const [account, setAccount] = useState<Account>(demo);
   const vault = useVault(account.id);
   const pins = vault.data.pins;
-  const [repoToEdit, edit] = useState<{ repo: Repo; section: Section }>();
+  const [repoToEdit, edit] = useState<{ repo: NoteTarget; section: Section }>();
   const [luna, setLuna] = useState(false);
   useEffect(() => {
     if (desktop)
@@ -80,13 +119,24 @@ function App() {
     showReview(true);
   }
   const [token, setToken] = useState("");
+  const [pages, setPages] = useState<PageProgress>();
   const [starting, setStarting] = useState(desktop);
   const [busy, setBusy] = useState(desktop);
   const [error, setError] = useState("");
+  const [newId, setNewId] = useState<number>();
+  function addProject() {
+    // Reserve negative, random 52-bit IDs so offline creations can coexist.
+    const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+    const id = -1 - ((high & 0xfffff) * 2 ** 32 + low);
+    setNewId(id);
+    setEditing(false);
+    void vault.edit((data) => createProject(data, id));
+  }
   const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("Recently updated");
   const [revision, setRevision] = useState(0);
+  const cached = useRef<Account | undefined>(undefined);
   const search = useRef<HTMLInputElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -102,24 +152,54 @@ function App() {
         key = (await invoke<string | null>("load_token")) ?? "";
       if (action === "save") key = input.current!.value.trim();
       if (action === "disconnect") key = "";
-      const data = key ? await getAccount(key) : demo;
+      if (action === "startup" && key) {
+        cached.current = await readCache(key).catch(() => undefined);
+        if (cached.current) {
+          setToken(key);
+          setAccount(cached.current);
+          setStarting(false);
+        }
+      }
+      const previous = action === "save" ? undefined : cached.current;
+      const data = key
+        ? reconcileAccount(
+            previous,
+            await getAccount(
+              key,
+              action === "startup" && !previous ? setPages : undefined,
+            ),
+          )
+        : demo;
       if (action === "save" || action === "disconnect")
         await invoke("save_token", { token: key || null });
-      if (action !== "refresh") {
+      if (action === "save" || action === "disconnect") {
         setQuery("");
         setEditing(false);
+        edit(undefined);
+        showReview(false);
+        settings.current?.close();
       }
       setToken(key);
       setAccount(data);
-      if (data.id !== account.id) {
-        edit(undefined);
-        showReview(false);
+      if (action === "refresh") setRevision((r) => r + 1);
+      if (key) {
+        try {
+          await writeCache(key, data, previous);
+          cached.current = data;
+        } catch {
+          cached.current = undefined;
+          setError(
+            "Could not cache repositories. Notes are stored separately.",
+          );
+        }
+      } else if (action === "disconnect") {
+        cached.current = undefined;
+        await clearCache();
       }
-      setRevision((r) => r + 1);
-      settings.current?.close();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      setPages(undefined);
       setBusy(false);
       setStarting(false);
     }
@@ -140,7 +220,7 @@ function App() {
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
   function update(change: (ids: number[]) => number[]) {
-    void vault.edit((data) => ({ ...data, pins: change(data.pins) }));
+    return vault.edit((data) => ({ ...data, pins: change(data.pins) }));
   }
   function toggle(id: number) {
     update((ids) =>
@@ -151,9 +231,15 @@ function App() {
     if (pins.length < 2) setEditing(false);
   }, [pins.length]);
   if (starting || (!vault.ready && !vault.error))
-    return <main>Loading repositories…</main>;
+    return <Loading pages={pages} />;
   const byId = new Map(account.repos.map((repo) => [repo.id, repo]));
-  const pinned = pins.flatMap((id) => byId.get(id) ?? []);
+  const pinned = pins.flatMap((id) => {
+    const name =
+      id < 0
+        ? vault.data.projects[id]?.title || "Untitled project"
+        : byId.get(id)?.name;
+    return name ? [{ id, name }] : [];
+  });
   const repos = account.repos
     .filter((repo) => matches(repo, query))
     .sort((a, b) =>
@@ -190,15 +276,7 @@ function App() {
             <button aria-label="Settings" title="Settings" onClick={open}>
               <Settings />
             </button>
-            <button className="account" onClick={open}>
-              <span>{account.login[0].toUpperCase()}</span>
-              {token
-                ? account.login
-                : desktop
-                  ? "Demo · Connect GitHub"
-                  : "Demo mode"}
-              <ChevronDown size={15} />
-            </button>
+            {!token && <span className="demoLabel">Demo mode</span>}
           </div>
         </nav>
       </header>
@@ -233,39 +311,62 @@ function App() {
             <section>
               <h2>Pinned</h2>
               <b>{pinned.length}</b>
+              <button
+                className="right"
+                disabled={!vault.ready}
+                onClick={addProject}
+              >
+                <Plus size={16} />
+                New project
+              </button>
               {pinned.length > 1 && (
-                <button className="right" onClick={() => setEditing(!editing)}>
+                <button onClick={() => setEditing(!editing)}>
                   {editing ? <Check size={15} /> : <ArrowDownUp size={15} />}
                   {editing ? "Done" : "Reorder"}
                 </button>
               )}
             </section>
             {pinned.length ? (
-              <div className="grid">
-                {pinned.map((repo, i) => (
-                  <Card
-                    key={account.id + "-" + repo.id}
-                    revision={revision}
-                    repo={repo}
-                    token={token}
-                    account={account.id}
-                    luna={luna}
-                    notes={
-                      <InlineNotes
+              <Board
+                key={account.id}
+                cards={pinned}
+                editing={editing}
+                move={(a, b) => update((ids) => reorder(ids, a, b))}
+              >
+                {(id, controls) => {
+                  if (id < 0)
+                    return (
+                      <ProjectCard
+                        id={id}
                         vault={vault}
-                        repo={repo}
-                        expand={() => edit({ repo, section: "notes" })}
+                        controls={controls}
+                        focus={newId === id}
+                        expand={(repo) => edit({ repo, section: "notes" })}
                       />
-                    }
-                    actions={buttons(repo)}
-                    editing={editing}
-                    previous={pinned[i - 1]?.id}
-                    next={pinned[i + 1]?.id}
-                    toggle={() => toggle(repo.id)}
-                    move={(a, b) => update((ids) => reorder(ids, a, b))}
-                  />
-                ))}
-              </div>
+                    );
+                  const repo = byId.get(id)!;
+                  return (
+                    <Card
+                      controls={controls}
+                      revision={revision}
+                      repo={repo}
+                      token={token}
+                      account={account.id}
+                      luna={luna}
+                      notes={
+                        <InlineNotes
+                          vault={vault}
+                          repo={repo}
+                          expand={() => edit({ repo, section: "notes" })}
+                        />
+                      }
+                      actions={buttons(repo)}
+                      editing={editing}
+                      toggle={() => toggle(repo.id)}
+                    />
+                  );
+                }}
+              </Board>
             ) : (
               <div className="empty">
                 <Pin size={18} /> Pin a repository to see notes, commits and
@@ -397,6 +498,7 @@ function App() {
               <X />
             </button>
           </section>
+          <Appearance />
           <p>
             {desktop
               ? token

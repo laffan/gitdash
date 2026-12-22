@@ -119,3 +119,23 @@ test("queued edits to inline notes and keys preserve each other", () => {
   assert.deepEqual(updateProject(cleared, 1, []).projects, {});
   assert.equal(current.projects[1].bugs, "fix");
 });
+
+test("standalone projects round-trip through sync, keep their titles and never affect repository notes", async () => {
+  const { createProject, removeProject } = await import("../src/vault.ts");
+  const created = createProject(current, -42);
+  created.projects[-42].title = "A new project";
+  const edited = updateProject(created, -42, "# Plan");
+  const synced = await readData(5, password, await seal(5, password, edited));
+  assert.deepEqual(synced.pins, [-42, 1, 2]);
+  assert.equal(projectNotes(synced.projects[-42]), "# Plan");
+  assert.equal(
+    updateProject(synced, -42, "").projects[-42].title,
+    "A new project",
+  );
+  assert.deepEqual(removeProject(synced, -42), current);
+  assert.deepEqual(
+    updateProject(removeProject(synced, -42), -42, "late update"),
+    current,
+  );
+  assert.deepEqual(removeProject(synced, 1), synced);
+});

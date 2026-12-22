@@ -4,9 +4,6 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Pin,
-  GripVertical,
-  ArrowLeft,
-  ArrowRight,
   Tag,
   GitCommitHorizontal,
   ArrowUpRight,
@@ -92,9 +89,7 @@ type Props = {
   repo: Repo;
   token: string;
   toggle: () => void;
-  move: (from: number, to: number) => void;
-  previous?: number;
-  next?: number;
+  controls: ReactNode;
   editing: boolean;
 };
 export function Card({
@@ -106,22 +101,19 @@ export function Card({
   repo,
   token,
   toggle,
-  move,
-  previous,
-  next,
+  controls,
   editing,
 }: Props) {
   const [activity, setActivity] = useState(false);
   const [commits, setCommits] = useState<Commit[]>();
   const [release, setRelease] = useState<Release | null | "error">();
   const [error, setError] = useState("");
-  const [over, setOver] = useState(false);
+
   const { id, name, full_name } = repo;
   const Symbol = [Orbit, Zap, Layers, Box, Triangle, Hexagon][id % 6];
   useEffect(() => {
     setError("");
-    setCommits(undefined);
-    setRelease(undefined);
+
     if (!token) {
       const data = sample(id);
       setCommits(data.commits);
@@ -144,20 +136,7 @@ export function Card({
     return () => controller.abort();
   }, [token, id, full_name, revision]);
   return (
-    <article
-      className={over ? "over" : ""}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const value = e.dataTransfer.getData("application/gitdash");
-        if (value) move(Number(value), id);
-      }}
-    >
+    <article>
       <div className="cardhead">
         <Icon
           key={account + "-" + luna}
@@ -171,44 +150,13 @@ export function Card({
         <Link repo={repo} title={full_name}>
           {name}
         </Link>
-        {editing ? (
-          <>
-            <button
-              aria-label={"Move " + name + " earlier"}
-              disabled={previous === undefined}
-              onClick={() => move(id, previous!)}
-            >
-              <ArrowLeft />
-            </button>
-            <button
-              aria-label={"Move " + name + " later"}
-              disabled={next === undefined}
-              onClick={() => move(id, next!)}
-            >
-              <ArrowRight />
-            </button>
-          </>
-        ) : (
+        {!editing && (
           <>
             {actions}
             <PinButton repo={repo} active toggle={toggle} />
-            <span
-              className="grip"
-              title="Drag to reorder"
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData("application/gitdash", String(id));
-                e.dataTransfer.setDragImage(
-                  e.currentTarget.closest("article")!,
-                  50,
-                  20,
-                );
-              }}
-            >
-              <GripVertical size={17} />
-            </span>
           </>
         )}
+        {controls}
       </div>
       <div className="cardTabs" role="group" aria-label={"View for " + name}>
         <button aria-pressed={!activity} onClick={() => setActivity(false)}>

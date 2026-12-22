@@ -54,3 +54,43 @@ test("moves pins in both directions without changing original", () => {
   assert.deepEqual(reorder(ids, 4, 1), [1, 2, 3]);
   assert.deepEqual(ids, [1, 2, 3]);
 });
+
+test("reports completed pages from GitHub's last link even when the final page is full", async (t) => {
+  const progress = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith("/user"))
+      return Response.json({ login: "example", id: 9 });
+    const page = Number(new URL(url).searchParams.get("page"));
+    assert.ok(page <= 2);
+    return Response.json(
+      Array.from({ length: 100 }, (_, i) => ({ id: 100 * page + i })),
+      {
+        headers:
+          page === 1
+            ? {
+                Link: '<https://api.github.com/user/repos?per_page=100&page=2>; rel="next", <https://api.github.com/user/repos?per_page=100&page=2>; rel="last"',
+              }
+            : {},
+      },
+    );
+  });
+  const account = await getAccount("token", (pages) => progress.push(pages));
+  assert.equal(account.repos.length, 200);
+  assert.deepEqual(progress, [
+    { loaded: 1, total: 2 },
+    { loaded: 2, total: 2 },
+  ]);
+});
+
+test("keeps loading indeterminate when the total is unavailable", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.endsWith("/user")
+      ? Response.json({ login: "example", id: 9 })
+      : Response.json([], {
+          headers: {
+            Link: '<https://api.github.com/user/repos?page=unknown>; rel="last"',
+          },
+        }),
+  );
+  await getAccount("token", () => assert.fail("unexpected progress"));
+});
