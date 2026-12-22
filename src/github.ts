@@ -106,3 +106,50 @@ export function matches(repo: Repo, search: string) {
     value?.toLowerCase().includes(search.trim().toLowerCase()),
   );
 }
+
+// Only keep fields the dashboard actually uses. Reuse unchanged records so
+// icon lookups and cache writes don't run again for every repository.
+export function reconcileAccount(
+  previous: Account | undefined,
+  fresh: Account,
+): Account {
+  const old = new Map(
+    (previous?.id === fresh.id ? previous.repos : []).map((repo) => [
+      repo.id,
+      repo,
+    ]),
+  );
+  const repos = fresh.repos.map(
+    ({
+      id,
+      name,
+      full_name,
+      default_branch,
+      private: isPrivate,
+      language,
+      stargazers_count,
+      pushed_at,
+      description,
+    }) => {
+      const repo = {
+        id,
+        name,
+        full_name,
+        default_branch,
+        private: isPrivate,
+        language,
+        stargazers_count,
+        pushed_at,
+        description,
+      };
+      const saved = old.get(id);
+      return saved &&
+        (Object.keys(repo) as (keyof Repo)[]).every(
+          (key) => saved[key] === repo[key],
+        )
+        ? saved
+        : repo;
+    },
+  );
+  return { ...fresh, repos };
+}

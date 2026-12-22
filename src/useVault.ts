@@ -61,7 +61,10 @@ function createVault(account: number) {
       localStorage.setItem(slot, await seal(account, device, state));
       localStorage.removeItem(legacy);
     } else if (!account) {
-      localStorage.setItem(legacy, JSON.stringify(state.data.pins));
+      localStorage.setItem(
+        legacy,
+        JSON.stringify(state.data.pins.filter((id) => id >= 0)),
+      );
     } else throw Error("Local storage is locked.");
     publish({ data: state.data, config: state.config });
   }
@@ -130,16 +133,17 @@ function createVault(account: number) {
   // Drafts live across card remounts and are never written outside the vault.
   const drafts = new Map<
     number,
-    { text: string; timer?: number; saving?: Promise<boolean> }
+    { text: string; title?: string; timer?: number; saving?: Promise<boolean> }
   >();
   function note(id: number) {
     const project = view.data.projects[id];
     return drafts.get(id)?.text ?? (project ? notes(project) : "");
   }
-  function stageNote(id: number, text: string) {
+  function stageNote(id: number, text: string, title = drafts.get(id)?.title) {
     window.clearTimeout(drafts.get(id)?.timer);
     drafts.set(id, {
       text,
+      title,
       timer: window.setTimeout(() => flushNote(id), 450),
     });
   }
@@ -148,13 +152,17 @@ function createVault(account: number) {
     if (!draft) return Promise.resolve(true);
     window.clearTimeout(draft.timer);
     if (!draft.saving)
-      draft.saving = edit((data) => updateProject(data, id, draft.text)).then(
-        (ok) => {
-          if (ok && drafts.get(id) === draft) drafts.delete(id);
-          draft.saving = undefined;
-          return ok;
-        },
-      );
+      draft.saving = edit((data) => {
+        const next = updateProject(data, id, draft.text);
+        if (id < 0 && draft.title !== undefined && next.projects[id]) {
+          next.projects[id].title = draft.title;
+        }
+        return next;
+      }).then((ok) => {
+        if (ok && drafts.get(id) === draft) drafts.delete(id);
+        draft.saving = undefined;
+        return ok;
+      });
     return draft.saving;
   }
   return {
@@ -169,6 +177,8 @@ function createVault(account: number) {
     check,
     edit,
     note,
+    title: (id: number) =>
+      drafts.get(id)?.title ?? view.data.projects[id]?.title ?? "",
     stageNote,
     flushNote,
     configure: (password: string) =>
