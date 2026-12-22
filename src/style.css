@@ -738,3 +738,45 @@ form.sync-settings input {
   margin: 9px auto 0;
   font-size: 12px;
 }
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  gap: 16px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.loading svg {
+  color: var(--accent);
+}
+.loading progress {
+  appearance: none;
+  width: min(260px, 76vw);
+  height: 6px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
+  accent-color: var(--accent);
+}
+.loading progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.loading progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.loading progress::-moz-progress-bar {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading .spin {
+    animation: none;
+  }
+}

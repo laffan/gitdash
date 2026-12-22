@@ -24,6 +24,7 @@ export async function request<T>(
   token: string,
   path: string,
   signal?: AbortSignal,
+  onHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const response = await fetch("https://api.github.com" + path, {
     headers: {
@@ -48,22 +49,46 @@ export async function request<T>(
       throw Error("Check repository access and Contents read permission.");
     throw Error("GitHub request failed (" + response.status + ").");
   }
+  onHeaders?.(response.headers);
   return response.json();
 }
 
-export async function getAccount(token: string): Promise<Account> {
+export type PageProgress = { loaded: number; total: number };
+
+function lastPage(headers: Headers) {
+  const link = headers.get("Link")?.match(/<([^>]+)>;\s*rel="last"/i);
+  if (!link) return;
+  try {
+    const page = Number(new URL(link[1]).searchParams.get("page"));
+    if (Number.isSafeInteger(page) && page > 0) return page;
+  } catch {
+    // An invalid pagination link should not prevent loading the next page.
+    return;
+  }
+}
+
+export async function getAccount(
+  token: string,
+  progress?: (pages: PageProgress) => void,
+): Promise<Account> {
   const { login, id } = await request<{ login: string; id: number }>(
     token,
     "/user",
   );
   const repos = new Map<number, Repo>();
+  let total: number | undefined;
   for (let page = 1; ; page++) {
     const batch = await request<Repo[]>(
       token,
       "/user/repos?sort=full_name&per_page=100&page=" + page,
+      undefined,
+      (headers) => {
+        total = lastPage(headers) ?? total;
+      },
     );
     for (const repo of batch) repos.set(repo.id, repo);
-    if (batch.length < 100) break;
+    if (total && page <= total) progress?.({ loaded: page, total });
+    if (batch.length < 100 || page === total) break;
   }
   return { login, id, repos: [...repos.values()] };
 }

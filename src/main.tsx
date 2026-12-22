@@ -6,6 +6,7 @@ import {
   Bell,
   BellDot,
   RefreshCw,
+  LoaderCircle,
   Search,
   ArrowDownUp,
   Star,
@@ -16,7 +17,13 @@ import {
   Pin,
   Check,
 } from "lucide-react";
-import { getAccount, matches, reorder, type Account } from "./github";
+import {
+  getAccount,
+  matches,
+  reorder,
+  type PageProgress,
+  type Account,
+} from "./github";
 import { Card, Link, PinButton, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
@@ -47,6 +54,30 @@ const colors: Record<string, string> = {
   Ruby: "#bb2828",
   Java: "#b07219",
 };
+function Loading({ pages }: { pages?: PageProgress }) {
+  return (
+    <main className="loading" role="status">
+      {pages ? (
+        <>
+          <progress
+            aria-label="Repository pages loaded"
+            max={pages.total}
+            value={pages.loaded}
+          />
+          <span>
+            Loading repositories · {pages.loaded} of {pages.total} pages
+          </span>
+        </>
+      ) : (
+        <>
+          <LoaderCircle className="spin" size={32} aria-hidden="true" />
+          <span>Loading repositories…</span>
+        </>
+      )}
+    </main>
+  );
+}
+
 function App() {
   const [account, setAccount] = useState<Account>(demo);
   const vault = useVault(account.id);
@@ -80,6 +111,7 @@ function App() {
     showReview(true);
   }
   const [token, setToken] = useState("");
+  const [pages, setPages] = useState<PageProgress>();
   const [starting, setStarting] = useState(desktop);
   const [busy, setBusy] = useState(desktop);
   const [error, setError] = useState("");
@@ -102,7 +134,9 @@ function App() {
         key = (await invoke<string | null>("load_token")) ?? "";
       if (action === "save") key = input.current!.value.trim();
       if (action === "disconnect") key = "";
-      const data = key ? await getAccount(key) : demo;
+      const data = key
+        ? await getAccount(key, action === "startup" ? setPages : undefined)
+        : demo;
       if (action === "save" || action === "disconnect")
         await invoke("save_token", { token: key || null });
       if (action !== "refresh") {
@@ -120,6 +154,7 @@ function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      setPages(undefined);
       setBusy(false);
       setStarting(false);
     }
@@ -151,7 +186,7 @@ function App() {
     if (pins.length < 2) setEditing(false);
   }, [pins.length]);
   if (starting || (!vault.ready && !vault.error))
-    return <main>Loading repositories…</main>;
+    return <Loading pages={pages} />;
   const byId = new Map(account.repos.map((repo) => [repo.id, repo]));
   const pinned = pins.flatMap((id) => byId.get(id) ?? []);
   const repos = account.repos
