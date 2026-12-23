@@ -1,91 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280">
-  <title>GitDash</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="1" y2=".95">
-      <stop stop-color="#fff"/><stop offset=".25" stop-color="#fbfbfb"/>
-      <stop offset=".55" stop-color="#f1f5f8"/><stop offset="1" stop-color="#e5e9ed"/>
-    </linearGradient>
-    <linearGradient id="steel" x1="0" y1="0" x2=".45" y2="1">
-      <stop stop-color="#96a4b1"/><stop offset="1" stop-color="#aab7c2"/>
-    </linearGradient>
-    <linearGradient id="groove" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#bec7d0"/><stop offset=".45" stop-color="#d4dbe2"/><stop offset="1" stop-color="#dee3e8"/>
-    </linearGradient>
-    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#919eab"/><stop offset=".4" stop-color="#a3b0bc"/><stop offset="1" stop-color="#b2bec8"/>
-    </linearGradient>
-    <radialGradient id="shade">
-      <stop stop-color="#a0acb9" stop-opacity=".45"/><stop offset="1" stop-color="#a0acb9" stop-opacity="0"/>
+    <radialGradient id="night" cx=".28" cy=".05" r="1.1">
+      <stop stop-color="#1c2c48"/>
+      <stop offset=".65" stop-color="#0a1326"/>
+      <stop offset="1" stop-color="#050912"/>
     </radialGradient>
-    <g id="track">
-      <rect x="746.5" y="2" width="433" height="19" rx="9.5" fill="#fff" opacity=".8"/>
-      <rect x="746.5" width="433" height="19" rx="9.5" fill="url(#groove)"/>
-    </g>
-    <g id="corner" stroke-linecap="round">
-      <path d="M110 824V751H182" stroke-width="6" stroke="#a2adb8"/>
-      <path d="M130 812V771H171" stroke-width="4" stroke="#ccd2da"/>
-    </g>
-    <g id="slider">
-      <rect x="746.5" y="2" width="202" height="10" rx="5" fill="#fff" opacity=".8"/>
-      <rect x="746.5" width="202" height="10" rx="5" fill="url(#bar)"/>
-    </g>
-    <g id="meter">
-      <path stroke="#d0d6dc" d="M970 1001 A134 134 0 0 0 970 809 M940 960 A91 91 0 0 0 950 839"/>
-      <path stroke="#9ba9b5" d="M782 990 A134 134 0 0 1 966 792 M813 960 A91 91 0 0 1 925 815"/>
-      <circle cx="1119" cy="822" r="60" stroke="#c3ccd4" stroke-width="9"/>
-      <path d="M1119 762 A60 60 0 0 1 1161.5 864.5" stroke="#99a8b4" stroke-width="19"/>
-    </g>
+    <linearGradient id="signal" x1="0" y1="1" x2=".85" y2="0">
+      <stop stop-color="#6767ff"/>
+      <stop offset=".52" stop-color="#329fff"/>
+      <stop offset="1" stop-color="#62f6ec"/>
+    </linearGradient>
+    <linearGradient id="needle" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#b8e1ff"/>
+      <stop offset=".5" stop-color="#f6fcff"/>
+    </linearGradient>
   </defs>
-  <rect width="1280" height="1280" fill="url(#paper)"/>
-  <g fill="none" stroke="#cbd1d9" stroke-width="4" stroke-linecap="round">
-    <path d="M65 640H1215M640 74V1206"/>
-    <g transform="translate(322.5 333.5)">
-      <path d="M-189 0H-70M70 0H189M0-189V-71M0 68V189"/>
-      <circle r="101.5"/>
-      <ellipse rx="189" ry="189.5" stroke="#a5afbb" stroke-width="6.7"/>
-      <path stroke="#a5afbb" stroke-width="4.6" d="M-227 0h19M208 0h19M0-227v21M0 207v21"/>
-      <ellipse cx="92" cy="-96" rx="83" ry="111" fill="url(#shade)" stroke="none"/>
-      <path d="M0 0L123.5-125" stroke="#a4afba" stroke-width="9"/>
-      <circle r="20" fill="#a5b1bc" stroke="none"/>
-    </g>
-    <path stroke="#a6b2bd" stroke-width="9" d="M750 275H830Q834 275 837 271L860 242Q864 237 869 242L891 272Q894 275 898 275H931Q936 275 938 269L968 165Q973 155 976 166L1015 329Q1019 342 1024 329L1060 245Q1064 234 1070 245L1088 271Q1091 275 1095 275H1175"/>
-    <g stroke="none">
-      <use href="#track" y="392.5"/><use href="#track" y="437"/><use href="#track" y="481.5"/>
-      <rect x="746.5" y="392.5" width="305" height="19" rx="9.5" fill="url(#bar)"/>
-      <rect x="746.5" y="437" width="208.5" height="19" rx="9.5" fill="url(#bar)"/>
-      <rect x="746.5" y="481.5" width="313.5" height="19" rx="9.5" fill="url(#bar)"/>
-    </g>
-    <use href="#corner"/><use href="#corner" transform="translate(640 0) scale(-1 1)"/>
-    <use href="#corner" transform="translate(0 1922) scale(1 -1)"/><use href="#corner" transform="translate(640 1922) scale(-1 -1)"/>
-    <g transform="translate(320 961)">
-      <path d="M-187 0H187M0-187V187M-107-107H107V107H-107Z"/>
-      <circle cx="-199.5" r="12"/><circle cx="199.5" r="12"/><circle cy="-199" r="12"/><circle cy="199" r="12"/>
-      <circle cx="112.5" r="15" fill="#eff3f6" stroke-width="6"/>
-      <g stroke="#9eabb7" fill="#f5f8fa">
-        <path d="M-107-107L107 107M107-107L-107 107" stroke-width="5"/>
-        <g stroke-width="7">
-          <circle cx="-107" cy="-107" r="19.5"/><circle cx="107" cy="-107" r="19.5"/>
-          <circle cx="-107" cy="107" r="19.5"/><circle cx="107" cy="107" r="19.5"/>
-          <circle r="28"/>
-        </g>
-      </g>
-    </g>
-    <g stroke-linecap="butt" stroke-width="20">
-      <use href="#meter"/>
-    </g>
-    <path d="M876 895L950 820" stroke="#a0aeba" stroke-width="8"/>
-    <circle cx="876" cy="895" r="21" stroke="none" fill="url(#steel)"/>
-    <g stroke="none">
-      <use href="#slider" y="1083"/><use href="#slider" y="1123"/><use href="#slider" y="1163"/>
-      <g fill="url(#steel)">
-        <circle cx="811.5" cy="1088" r="12.5"/><circle cx="891" cy="1128" r="12.5"/><circle cx="852" cy="1168" r="12.5"/>
-      </g>
-    </g>
-    <g transform="translate(1099.5 1095)" stroke="#a3afba">
-      <circle r="84.5" stroke-width="8"/>
-      <path d="M0-67V-55M-48-46L-39-37M-68 1H-57M-48 49L-39 40M48 49L39 40M68 1H57M48-46L39-37" stroke-width="5.5"/>
-      <path d="M-6-5L30-32Q36-36 33-29L8 7Z" fill="#9aa8b5"/>
-      <circle r="14" fill="#9aa8b5" stroke="none"/>
-    </g>
+  <path fill="url(#night)" d="M0 0h1024v1024H0z"/>
+  <g fill="none" stroke-linecap="round" stroke-width="88">
+    <path stroke="url(#signal)" d="M247 752A322 322 0 0 1 638 271"/>
+    <path stroke="#3c526f" d="M812 442A322 322 0 0 1 777 752"/>
   </g>
+  <path fill="url(#needle)" d="M452 496 765 291Q787 277 774 301L582 625A92 92 0 1 1 452 496"/>
 </svg>

@@ -20,13 +20,12 @@ import {
   notes,
   updateProject,
   removeProject,
-  withNotes,
   type Data,
   type Project,
 } from "./vault";
 import type { Account, Repo } from "./github";
 
-function Modal({
+export function Modal({
   title,
   close,
   children,
@@ -144,7 +143,7 @@ export function ProjectCard({
   const [confirming, confirm] = useState(false);
   const repo = { id, full_name: saved || "Untitled project" };
   return (
-    <article className="standalone">
+    <article className="standalone" data-noted={!!vault.note(id).trim()}>
       <div className="cardhead">
         <input
           aria-label="Project title"
@@ -188,16 +187,7 @@ export function ProjectCard({
     </article>
   );
 }
-export function InlineNotes({
-  vault,
-  repo,
-  expand,
-}: {
-  vault: Vault;
-  repo: NoteTarget;
-  expand: () => void;
-}) {
-  const id = repo.id;
+function useNote(vault: Vault, id: number) {
   const [, render] = useState(0);
   const flush = vault.flushNote;
   useEffect(() => {
@@ -215,17 +205,31 @@ export function InlineNotes({
       save();
     };
   }, [id, flush]);
+  return {
+    value: vault.note(id),
+    onChange(text: string) {
+      vault.stageNote(id, text);
+      render((n) => n + 1);
+    },
+    onBlur: () => void flush(id),
+  };
+}
+export function InlineNotes({
+  vault,
+  repo,
+  expand,
+}: {
+  vault: Vault;
+  repo: NoteTarget;
+  expand: () => void;
+}) {
+  const note = useNote(vault, repo.id);
   return (
     <div className="inlineNotes">
       <Markdown
         label={"Notes for " + repo.full_name}
         disabled={!vault.ready}
-        value={vault.note(id)}
-        onChange={(text) => {
-          vault.stageNote(id, text);
-          render((n) => n + 1);
-        }}
-        onBlur={() => void flush(id)}
+        {...note}
       />
       <button
         type="button"
@@ -238,26 +242,31 @@ export function InlineNotes({
     </div>
   );
 }
-function CopyNotes({ value }: { value: string }) {
-  const [label, setLabel] = useState("Copy");
+function CopyNotes({ value, cut }: { value: string; cut?: () => void }) {
+  const action = cut ? "Use" : "Copy";
+  const [label, setLabel] = useState(action);
   useEffect(() => {
-    if (label === "Copy") return;
-    const timer = setTimeout(() => setLabel("Copy"), 2000);
+    if (label === action) return;
+    const timer = setTimeout(() => setLabel(action), 2000);
     return () => clearTimeout(timer);
-  }, [label]);
+  }, [label, action]);
   return (
     <button
       type="button"
       aria-live="polite"
-      disabled={!value}
+      className={cut ? "primary" : undefined}
+      title={cut ? "Cut notes to clipboard" : "Copy notes to clipboard"}
+      disabled={!value || label === "Copying…"}
       onClick={async () => {
         try {
+          setLabel("Copying…");
           if (isTauri())
             await invoke("copy_key", { value }).catch(() =>
               navigator.clipboard.writeText(value),
             );
           else await navigator.clipboard.writeText(value);
           setLabel("Copied");
+          cut?.();
         } catch {
           setLabel("Copy failed");
         }
@@ -282,9 +291,8 @@ export function Editor({
   section: Section;
 }) {
   const editor = useRef<EditorView | null>(null);
-  const [draft, set] = useState(() =>
-    withNotes(vault.data.projects[repo.id] ?? empty, vault.note(repo.id)),
-  );
+  const note = useNote(vault, repo.id);
+  const [draft, set] = useState(() => vault.data.projects[repo.id] ?? empty);
   const [visible, show] = useState(false);
   function update(index: number, changes: Partial<Project["keys"][number]>) {
     set({
@@ -305,13 +313,10 @@ export function Editor({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (section === "notes") vault.stageNote(repo.id, notes(draft));
-          const ok =
-            section === "notes"
-              ? await vault.flushNote(repo.id)
-              : await vault.edit((data) =>
-                  updateProject(data, repo.id, draft.keys),
-                );
+          if (section === "notes") return;
+          const ok = await vault.edit((data) =>
+            updateProject(data, repo.id, draft.keys),
+          );
           if (ok) close();
         }}
       >
@@ -337,12 +342,7 @@ export function Editor({
                 New line
               </button>
             </div>
-            <Markdown
-              editor={editor}
-              label="Notes"
-              value={notes(draft)}
-              onChange={(text) => set(withNotes(draft, text))}
-            />
+            <Markdown editor={editor} label="Notes" {...note} />
           </>
         ) : (
           <>
@@ -422,16 +422,42 @@ export function Editor({
         )}
         {vault.error && <p role="alert">{vault.error}</p>}
         <div className="actions">
-          {section === "notes" && <CopyNotes value={notes(draft)} />}
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-          <button
-            className="primary"
-            disabled={vault.busy || (section === "keys" && demo)}
-          >
-            {section === "keys" ? "Save keys" : "Save notes"}
-          </button>
+          {section === "notes" ? (
+            <>
+              <CopyNotes value={note.value} />
+              <button type="button" onClick={close}>
+                Done
+              </button>
+              <CopyNotes
+                value={note.value}
+                cut={() => {
+                  const view = editor.current;
+                  // Never clear edits made while the clipboard request was pending.
+                  if (
+                    !view ||
+                    vault.note(repo.id) !== note.value ||
+                    view.state.doc.toString() !== note.value
+                  )
+                    return;
+                  view.dispatch({
+                    changes: { from: 0, to: view.state.doc.length },
+                    userEvent: "delete.cut",
+                  });
+                  void vault.flushNote(repo.id);
+                  view.focus();
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+              <button className="primary" disabled={vault.busy || demo}>
+                Save keys
+              </button>
+            </>
+          )}
         </div>
       </form>
     </Modal>

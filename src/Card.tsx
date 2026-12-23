@@ -1,9 +1,12 @@
+import { createPortal } from "react-dom";
+import { Modal } from "./Projects";
 import { Icon } from "./Luna";
 import { memo, useState, useEffect, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Pin,
+  Maximize2,
   File,
   Folder,
   ChevronRight,
@@ -92,6 +95,7 @@ export function PinButton({
   );
 }
 type Props = {
+  noted: boolean;
   notes: ReactNode;
   luna: boolean;
   revision: number;
@@ -104,6 +108,7 @@ type Props = {
   editing: boolean;
 };
 export function Card({
+  noted,
   notes,
   luna,
   revision,
@@ -147,7 +152,7 @@ export function Card({
     return () => controller.abort();
   }, [token, id, full_name, revision]);
   return (
-    <article>
+    <article data-noted={noted}>
       <div className="cardhead">
         <Icon
           key={account + "-" + luna}
@@ -180,7 +185,7 @@ export function Card({
           </button>
         ))}
       </div>
-      <div className="files" hidden={tab !== "Files"}>
+      <FilePanel repo={repo} active={tab === "Files"}>
         <Directory
           key={JSON.stringify([
             account,
@@ -193,7 +198,7 @@ export function Card({
           token={token}
           active={tab === "Files"}
         />
-      </div>
+      </FilePanel>
       {tab === "Notes" && notes}
       {tab === "Commits" && (
         <div className="history">
@@ -245,6 +250,57 @@ export function Card({
         </Link>
       </footer>
     </article>
+  );
+}
+
+// Move the same tree between the card and dialog to preserve open folders,
+// scroll position and in-flight requests.
+function FilePanel({
+  repo,
+  active,
+  children,
+}: {
+  repo: Repo;
+  active: boolean;
+  children: ReactNode;
+}) {
+  const [expanded, expand] = useState(false);
+  const [tree] = useState(() => {
+    const node = document.createElement("div");
+    node.className = "files";
+    return node;
+  });
+  const host = (node: HTMLDivElement | null) => {
+    if (node && tree.parentNode !== node) node.appendChild(tree);
+  };
+  return (
+    <>
+      <div className="filePanel" hidden={!active}>
+        {!expanded && <div ref={host} />}
+        <button
+          className="expandFiles"
+          title="Expand files"
+          aria-label={"Expand files for " + repo.full_name}
+          onClick={() => expand(true)}
+        >
+          <Maximize2 size={15} />
+        </button>
+      </div>
+      {expanded && (
+        <Modal expanded title={repo.full_name} close={() => expand(false)}>
+          <div className="editorTitle">
+            <Folder size={16} /> Files
+          </div>
+          <div className="fileHost" ref={host} />
+          <div className="actions">
+            <button className="primary" onClick={() => expand(false)}>
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
+      {createPortal(children, tree)}
+    </>
   );
 }
 

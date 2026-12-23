@@ -638,6 +638,7 @@ form.sync-settings input {
 .inlineNotes {
   position: relative;
 }
+.expandFiles,
 .inlineNotes button {
   position: absolute;
   right: 0;
@@ -645,6 +646,7 @@ form.sync-settings input {
   padding: 5px;
   color: #747d93;
 }
+.expandFiles:hover,
 .inlineNotes button:hover {
   color: var(--accent);
 }
@@ -1047,4 +1049,42 @@ form.sync-settings input {
   .files button {
     min-height: 35px;
   }
+}
+nav img {
+  border-radius: 23%;
+}
+[data-noted="true"] {
+  --note-border: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+article[data-noted="true"] {
+  border-color: var(--note-border);
+}
+.row[data-noted="true"] {
+  box-shadow: inset 0 0 0 1px var(--note-border);
+}
+.filePanel {
+  position: relative;
+  margin: 10px 0;
+  height: 105px;
+}
+.filePanel .files {
+  margin: 0;
+  padding-right: 28px;
+}
+.fileHost {
+  height: 55vh;
+  min-height: 0;
+  flex: 1;
+}
+.fileHost .files {
+  height: 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px;
+}
+.fileHost .files a,
+.fileHost .files button {
+  min-height: 35px;
+  font-size: 14px;
 }

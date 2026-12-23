@@ -361,6 +361,7 @@ function App() {
                           expand={() => edit({ repo, section: "notes" })}
                         />
                       }
+                      noted={!!vault.note(id).trim()}
                       actions={buttons(repo, false)}
                       editing={editing}
                       toggle={() => toggle(repo.id)}
@@ -406,7 +407,11 @@ function App() {
           {repos.map((repo) => {
             const active = pins.includes(repo.id);
             return (
-              <div key={repo.id} className="row">
+              <div
+                key={repo.id}
+                className="row"
+                data-noted={!!vault.note(repo.id).trim()}
+              >
                 <div className="name">
                   <BookMarked size={17} />
                   <Link repo={repo} title={repo.description ?? repo.full_name}>
