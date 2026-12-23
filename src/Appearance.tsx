@@ -23,7 +23,8 @@ export function Appearance() {
   );
   return (
     <div className="appearance">
-      <h3>Appearance</h3>
+      <h2>Appearance</h2>
+      <p>Choose a theme or follow your device’s appearance.</p>
       <div role="group" aria-label="Appearance">
         {choices.map(([key, title, Icon]) => (
           <button

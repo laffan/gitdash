@@ -153,7 +153,7 @@ export function Card({
   }, [token, id, full_name, revision]);
   return (
     <article data-noted={noted}>
-      <div className="cardhead">
+      <div className="repoHeading">
         <Icon
           key={account + "-" + luna}
           enabled={luna}
@@ -161,29 +161,31 @@ export function Card({
           token={token}
           repo={repo}
         >
-          <Symbol size={21} />
+          <Symbol size={31} />
         </Icon>
-        <Link repo={repo} title={full_name}>
-          {name}
-        </Link>
-        {!editing && (
-          <>
-            {actions}
-            <PinButton repo={repo} active toggle={toggle} />
-          </>
-        )}
-        {controls}
-      </div>
-      <div className="cardTabs" role="group" aria-label={"View for " + name}>
-        {["Notes", "Commits", "Files"].map((name) => (
-          <button
-            key={name}
-            aria-pressed={tab === name}
-            onClick={() => setTab(name)}
-          >
+        <div className="cardhead">
+          <Link repo={repo} title={full_name}>
             {name}
-          </button>
-        ))}
+          </Link>
+          {!editing && (
+            <>
+              {actions}
+              <PinButton repo={repo} active toggle={toggle} />
+            </>
+          )}
+          {controls}
+        </div>
+        <div className="cardTabs" role="group" aria-label={"View for " + name}>
+          {["Notes", "Commits", "Files"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
       </div>
       <FilePanel repo={repo} active={tab === "Files"}>
         <Directory

@@ -4,8 +4,11 @@ import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   Settings,
-  Bell,
-  BellDot,
+  Cloud,
+  Moon,
+  Palette,
+  GitBranch,
+  ListFilter,
   RefreshCw,
   LoaderCircle,
   Search,
@@ -86,6 +89,13 @@ function Loading({ pages }: { pages?: PageProgress }) {
   );
 }
 
+const tabs = [
+  ["GitHub", GitBranch],
+  ["Appearance", Palette],
+  ["Luna", Moon],
+  ["File sync", Cloud],
+] as const;
+type SettingsTab = (typeof tabs)[number][0];
 function App() {
   const [account, setAccount] = useState<Account>(demo);
   const vault = useVault(account.id);
@@ -110,11 +120,9 @@ function App() {
     );
   }
   const [review, showReview] = useState(false);
-  const alert = vault.proposal
-    ? "Review sync changes"
-    : vault.error
-      ? "Sync error"
-      : "File sync";
+  const [tab, setTab] = useState<SettingsTab>("GitHub");
+  const needsReview = !!(vault.proposal || vault.error);
+  const [filter, setFilter] = useState("All");
   function compare() {
     settings.current?.close();
     showReview(true);
@@ -129,6 +137,8 @@ function App() {
     // Reserve negative, random 52-bit IDs so offline creations can coexist.
     const [high, low] = crypto.getRandomValues(new Uint32Array(2));
     const id = -1 - ((high & 0xfffff) * 2 ** 32 + low);
+    setQuery("");
+    setFilter("All");
     setNewId(id);
     setEditing(false);
     void vault.edit((data) => createProject(data, id));
@@ -175,6 +185,7 @@ function App() {
         await invoke("save_token", { token: key || null });
       if (action === "save" || action === "disconnect") {
         setQuery("");
+        setFilter("All");
         setEditing(false);
         edit(undefined);
         showReview(false);
@@ -241,8 +252,23 @@ function App() {
         : byId.get(id)?.name;
     return name ? [{ id, name }] : [];
   });
+  const filtering = !!query.trim() || filter !== "All";
   const repos = account.repos
-    .filter((repo) => matches(repo, query))
+    .filter((repo) => {
+      if (!matches(repo, query)) return false;
+      switch (filter) {
+        case "With notes":
+          return !!vault.note(repo.id).trim();
+        case "Pinned":
+          return pins.includes(repo.id);
+        case "Private":
+          return repo.private;
+        case "Public":
+          return !repo.private;
+        default:
+          return true;
+      }
+    })
     .sort((a, b) =>
       sort === "Name"
         ? a.name.localeCompare(b.name)
@@ -250,7 +276,13 @@ function App() {
           ? b.stargazers_count - a.stargazers_count
           : (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""),
     );
-  const open = () => settings.current?.showModal();
+  function open(section: SettingsTab = needsReview ? "File sync" : "GitHub") {
+    setTab(section);
+    settings.current?.showModal();
+    settings.current
+      ?.querySelector<HTMLButtonElement>('[data-tab="' + section + '"]')
+      ?.focus();
+  }
   return (
     <>
       <header>
@@ -267,14 +299,14 @@ function App() {
               <RefreshCw className={busy ? "spin" : ""} />
             </button>
             <button
-              aria-label={alert}
-              title={alert}
-              className={vault.proposal || vault.error ? "attention" : ""}
-              onClick={compare}
+              aria-label="Settings"
+              className={needsReview ? "attention" : ""}
+              aria-description={
+                needsReview ? "File sync needs attention" : undefined
+              }
+              title={needsReview ? "Settings · Check file sync" : "Settings"}
+              onClick={() => open()}
             >
-              {vault.proposal || vault.error ? <BellDot /> : <Bell />}
-            </button>
-            <button aria-label="Settings" title="Settings" onClick={open}>
               <Settings />
             </button>
             {!token && <span className="demoLabel">Demo mode</span>}
@@ -284,16 +316,16 @@ function App() {
       <main>
         {vault.error && (
           <p role="alert">
-            {vault.error} <button onClick={compare}>Check sync</button>
+            {vault.error}{" "}
+            <button onClick={() => open("File sync")}>Settings</button>
           </p>
         )}
         {error && (
           <p role="alert">
-            {error} <button onClick={open}>Settings</button>
+            {error} <button onClick={() => open("GitHub")}>Settings</button>
           </p>
         )}
         <div className="headline">
-          <h1>Repositories</h1>
           <label className="search">
             <Search size={18} />
             <input
@@ -306,22 +338,51 @@ function App() {
             />
             {!query && <kbd>/</kbd>}
           </label>
+          <label className="right sort filter">
+            <ListFilter size={16} />
+            {filter === "All" ? "Filter" : filter}
+            <select
+              aria-label="Filter repositories"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="All">All repositories</option>
+              <option>Pinned</option>
+              <option>With notes</option>
+              <option>Private</option>
+              <option>Public</option>
+            </select>
+          </label>
+          <label className="right sort">
+            {sort}
+            <ChevronDown size={15} />
+            <select
+              aria-label="Sort repositories"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option>Recently updated</option>
+              <option>Name</option>
+              <option>Most stars</option>
+            </select>
+          </label>{" "}
+          <button
+            className="primary newProject"
+            disabled={!vault.ready}
+            onClick={addProject}
+          >
+            <Plus size={16} />
+            New project
+          </button>
         </div>
-        {!query.trim() && (
+        {!filtering && (
           <>
             <section>
               <h2>Pinned</h2>
               <b>{pinned.length}</b>
-              <button
-                className="right"
-                disabled={!vault.ready}
-                onClick={addProject}
-              >
-                <Plus size={16} />
-                New project
-              </button>
+
               {pinned.length > 1 && (
-                <button onClick={() => setEditing(!editing)}>
+                <button className="right" onClick={() => setEditing(!editing)}>
                   {editing ? <Check size={15} /> : <ArrowDownUp size={15} />}
                   {editing ? "Done" : "Reorder"}
                 </button>
@@ -378,21 +439,8 @@ function App() {
           </>
         )}
         <section>
-          <h2>{query.trim() ? "Search results" : "All repositories"}</h2>
+          <h2>{filtering ? "Search results" : "All repositories"}</h2>
           <b>{repos.length}</b>
-          <label className="right sort">
-            {sort}
-            <ChevronDown size={15} />
-            <select
-              aria-label="Sort repositories"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option>Recently updated</option>
-              <option>Name</option>
-              <option>Most stars</option>
-            </select>
-          </label>
         </section>
         <div className="table">
           <div className="row columns">
@@ -450,8 +498,8 @@ function App() {
           })}
           {!repos.length && (
             <div className="empty">
-              {query
-                ? "No repositories match your search."
+              {filtering
+                ? "No repositories match your search or filter."
                 : "No repositories available to this token."}
             </div>
           )}
@@ -473,11 +521,12 @@ function App() {
           close={() => showReview(false)}
           settings={() => {
             showReview(false);
-            open();
+            open("File sync");
           }}
         />
       )}
       <dialog
+        className="preferences"
         ref={settings}
         onClose={() => {
           input.current!.value = "";
@@ -487,70 +536,143 @@ function App() {
         }}
         aria-labelledby="settings-title"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (input.current!.value.trim()) void connect("save");
-          }}
-        >
-          <section>
-            <h2 id="settings-title">Settings</h2>
-            <button
-              type="button"
-              aria-label="Close"
-              className="right"
-              onClick={() => settings.current?.close()}
-            >
-              <X />
-            </button>
-          </section>
-          <Appearance />
-          <p>
-            {desktop
-              ? token
-                ? "Connected as " + account.login + "."
-                : "Viewing sample repositories. Connect GitHub to load your own."
-              : "This browser preview uses sample data. Open the Tauri desktop app to connect GitHub."}
-          </p>
-          <label>
-            GitHub personal access token
-            <input
-              type="password"
-              autoComplete="off"
-              placeholder={token ? "Enter a replacement token" : "github_pat_…"}
-              ref={input}
-              required
-              disabled={!desktop || busy}
-            />
-          </label>
-          <p>
-            Grant read access to Contents and Metadata for the repositories you
-            want to track. GitDash saves the token in your system credential
-            store.
-          </p>
-          {error && <p role="alert">{error}</p>}
-          <div className="actions">
-            {desktop && (token || error) && (
+        <section>
+          <h2 id="settings-title">Settings</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            className="right"
+            onClick={() => settings.current?.close()}
+          >
+            <X />
+          </button>
+        </section>
+        <div className="preferencesBody">
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            aria-orientation="vertical"
+          >
+            {tabs.map(([name, Symbol], i) => (
               <button
-                type="button"
-                disabled={busy}
-                onClick={() => connect("disconnect")}
+                key={name}
+                id={"tab-" + i}
+                data-tab={name}
+                className={
+                  name === "File sync" && needsReview ? "attention" : ""
+                }
+                role="tab"
+                aria-selected={tab === name}
+                aria-controls={"panel-" + i}
+                tabIndex={tab === name ? 0 : -1}
+                onClick={() => setTab(name)}
+                onKeyDown={(e) => {
+                  const next =
+                    e.key === "ArrowDown"
+                      ? (i + 1) % tabs.length
+                      : e.key === "ArrowUp"
+                        ? (i + tabs.length - 1) % tabs.length
+                        : e.key === "Home"
+                          ? 0
+                          : e.key === "End"
+                            ? tabs.length - 1
+                            : null;
+                  if (next === null) return;
+                  e.preventDefault();
+                  setTab(tabs[next][0]);
+                  document.getElementById("tab-" + next)?.focus();
+                }}
               >
-                Disconnect
+                <Symbol size={17} />
+                <span>{name}</span>
               </button>
-            )}
-            <button className="primary" disabled={!desktop || busy}>
-              {busy ? "Connecting…" : "Save and connect"}
-            </button>
+            ))}
           </div>
-        </form>
-        <LunaSettings enabled={luna} change={setLuna} />
-        <SyncSettings
-          key={account.id}
-          account={account.id}
-          vault={vault}
-          review={compare}
-        />
+          <div
+            role="tabpanel"
+            id="panel-0"
+            aria-labelledby="tab-0"
+            hidden={tab !== tabs[0][0]}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (input.current!.value.trim()) void connect("save");
+              }}
+            >
+              <h2>GitHub</h2>
+              <p>
+                {desktop
+                  ? token
+                    ? "Connected as " + account.login + "."
+                    : "Viewing sample repositories. Connect GitHub to load your own."
+                  : "This browser preview uses sample data. Open the Tauri desktop app to connect GitHub."}
+              </p>
+              <label>
+                GitHub personal access token
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={
+                    token ? "Enter a replacement token" : "github_pat_…"
+                  }
+                  ref={input}
+                  required
+                  disabled={!desktop || busy}
+                />
+              </label>
+              <p>
+                Grant read access to Contents and Metadata for the repositories
+                you want to track. GitDash saves the token in your system
+                credential store.
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <div className="actions">
+                {desktop && (token || error) && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => connect("disconnect")}
+                  >
+                    Disconnect
+                  </button>
+                )}
+                <button className="primary" disabled={!desktop || busy}>
+                  {busy ? "Connecting…" : "Save and connect"}
+                </button>
+              </div>
+            </form>
+          </div>
+          <div
+            role="tabpanel"
+            id="panel-1"
+            aria-labelledby="tab-1"
+            hidden={tab !== tabs[1][0]}
+          >
+            <Appearance />
+          </div>
+          <div
+            role="tabpanel"
+            id="panel-2"
+            aria-labelledby="tab-2"
+            hidden={tab !== tabs[2][0]}
+          >
+            <LunaSettings enabled={luna} change={setLuna} />
+          </div>
+          <div
+            role="tabpanel"
+            id="panel-3"
+            aria-labelledby="tab-3"
+            hidden={tab !== tabs[3][0]}
+          >
+            <SyncSettings
+              key={account.id}
+              account={account.id}
+              vault={vault}
+              review={compare}
+            />
+          </div>
+        </div>
       </dialog>
     </>
   );

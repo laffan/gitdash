@@ -23,7 +23,7 @@ GitDash lists repositories available through the authenticated user's GitHub API
 
 The first successful refresh fills an encrypted repository cache. On subsequent launches you can work with the saved list while the refresh icon spins. GitDash checks GitHub in the background and writes only changed repository records. Notes, pins and keys live separately and stay editable during refresh.
 
-- Press **/** to search. Clear the search to see pinned cards again.
+- Press **/** to search. Use **Filter** to show pinned repositories, repositories with notes, or just private or public repositories. Clear the search and select **All repositories** to see the cards again.
 - Choose **New project** for a standalone title and notes card. You can reorder it alongside repositories and delete it with the trash button. It lives in GitDash and syncs with your other project data. Update all devices before syncing standalone projects because older builds cannot read those files.
 - Notes format Markdown inline. The current line reveals its markup while you edit. Headings are bold at the normal text size. In expanded notes, **New line** inserts a line break at the caret.
 - In **Settings → Appearance**, choose **Light**, **Dark** or **Match system** (default). This preference stays on the device.
@@ -56,7 +56,7 @@ The iOS build uses native indirect input and Tao’s single-window scene lifecyc
 1. In **Settings → File sync**, enter a strong, unique passphrase of at least 12 characters. Save it in your password manager.
 2. Choose a folder that your cloud provider keeps available locally, such as Dropbox or iCloud Drive. GitDash creates an encrypted `gitdash-<GitHub account ID>.json` file if none exists.
 3. Wait for the provider to finish syncing. On another computer, connect the same GitHub account, enter the same passphrase and choose the corresponding folder. The local paths can differ.
-4. If the bell beside Settings turns orange, open it to review changes or a sync error. **Keep this device** replaces the file with the local version. **Use sync file** adopts the file on this computer. Each choice applies to all pins, standalone projects, notes and keys together. Close the comparison to defer the decision.
+4. An orange dot on the Settings gear signals pending changes or a sync error. Open Settings to go straight to **File sync** and select **Review changes** to compare versions. **Keep this device** replaces the file with the local version. **Use sync file** adopts the file on this computer. Each choice applies to all pins, standalone projects, notes and keys together. Close the comparison to defer the decision.
 
 ![Reviewing two versions of sample project data](docs/sync.png)
 

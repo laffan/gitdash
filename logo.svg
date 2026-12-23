@@ -1,24 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <radialGradient id="night" cx=".28" cy=".05" r="1.1">
       <stop stop-color="#1c2c48"/>
       <stop offset=".65" stop-color="#0a1326"/>
       <stop offset="1" stop-color="#050912"/>
     </radialGradient>
-    <linearGradient id="signal" x1="0" y1="1" x2=".85" y2="0">
-      <stop stop-color="#6767ff"/>
-      <stop offset=".52" stop-color="#329fff"/>
-      <stop offset="1" stop-color="#62f6ec"/>
+    <linearGradient id="top" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#489cff"/>
+      <stop offset=".58" stop-color="#60e1ff"/>
+      <stop offset="1" stop-color="#adffe8"/>
     </linearGradient>
-    <linearGradient id="needle" x1="0" y1="1" x2="1" y2="0">
-      <stop stop-color="#b8e1ff"/>
-      <stop offset=".5" stop-color="#f6fcff"/>
+    <linearGradient id="middle">
+      <stop stop-color="#525afa"/>
+      <stop offset="1" stop-color="#32c9ff"/>
     </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#9560ff"/>
+      <stop offset="1" stop-color="#4466f9"/>
+    </linearGradient>
+    <path id="layer" d="M183 298 455 157 Q512 128 569 157 L841 298 Q913 336 841 374 L569 515 Q512 544 455 515 L183 374 Q111 336 183 298Z"/>
   </defs>
   <path fill="url(#night)" d="M0 0h1024v1024H0z"/>
-  <g fill="none" stroke-linecap="round" stroke-width="88">
-    <path stroke="url(#signal)" d="M247 752A322 322 0 0 1 638 271"/>
-    <path stroke="#3c526f" d="M812 442A322 322 0 0 1 777 752"/>
+  <g stroke="#0b1426" stroke-width="38" stroke-linejoin="round">
+    <use xlink:href="#layer" y="352" fill="url(#base)"/>
+    <use xlink:href="#layer" y="176" fill="url(#middle)"/>
+    <use xlink:href="#layer" fill="url(#top)"/>
   </g>
-  <path fill="url(#needle)" d="M452 496 765 291Q787 277 774 301L582 625A92 92 0 1 1 452 496"/>
+  <g stroke="#0b203a" stroke-width="39" fill="none">
+    <path d="M365 334 514 411 659 336 M445 374Q510 342 511 263"/>
+  </g>
+  <g fill="#0b203a">
+    <circle cx="365" cy="334" r="43"/>
+    <circle cx="511" cy="263" r="43"/>
+    <circle cx="659" cy="336" r="43"/>
+  </g>
 </svg>

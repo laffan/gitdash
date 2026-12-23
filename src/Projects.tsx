@@ -529,6 +529,11 @@ export function SyncSettings({
             </div>
           </form>
           {vault.error && <p role="alert">{vault.error}</p>}
+          {vault.error && !vault.config && (
+            <button disabled={vault.busy} onClick={() => void vault.check()}>
+              Try again
+            </button>
+          )}
           {vault.config && (
             <button onClick={review}>
               {vault.proposal ? "Review changes" : "Sync status"}

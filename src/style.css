@@ -109,21 +109,39 @@ svg {
   padding-left: 8px;
 }
 main {
-  padding: 38px 0 60px;
+  padding: 26px 0 60px;
 }
-h1,
 h2 {
   margin: 0;
 }
-h1 {
-  font-size: 30px;
-  letter-spacing: -1.1px;
-  font-weight: 680;
-}
 .headline {
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 26px;
+  gap: 12px;
+}
+.headline + section {
+  margin-top: 20px;
+}
+.headline .search {
+  flex: 1;
+  min-width: 0;
+}
+.headline .sort,
+.headline .newProject {
+  margin: 0;
+  white-space: nowrap;
+  height: 42px;
+}
+.headline .sort {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 9px;
+  padding-inline: 12px;
+}
+.headline .sort:hover {
+  background: var(--hover);
+}
+.headline .newProject:hover {
+  color: white;
+  filter: brightness(1.1);
 }
 .search,
 form input {
@@ -427,13 +445,7 @@ p {
   .grid {
     grid-template-columns: 1fr;
   }
-  .headline {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .search {
-    width: 100%;
-  }
+
   .row {
     grid-template-columns: minmax(0, 1fr) 70px 40px 42px 32px;
     padding: 0 12px;
@@ -450,15 +462,21 @@ p {
 .row button {
   justify-self: center;
 }
-.attention,
-.attention:hover {
-  color: #d9600a;
-  background: #fff0da;
+.attention {
+  position: relative;
+}
+.attention::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f48b32;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 .sync-settings {
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-  margin-top: 22px;
   overflow-wrap: anywhere;
 }
 .sync-settings .actions,
@@ -653,10 +671,34 @@ form.sync-settings input {
 .project.expanded {
   width: min(840px, 94vw);
 }
-.cardhead .iconTrigger {
+.repoHeading {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  column-gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.repoHeading .iconTrigger {
+  grid-row: 1 / 3;
+  align-self: start;
+  margin-top: 3px;
   padding: 0;
-  margin-right: 11px;
-  border-radius: 10px;
+  border-radius: 14px;
+}
+.repoHeading .cardTabs {
+  margin: 0;
+  border: 0;
+  gap: 16px;
+}
+.repoHeading .cardTabs button {
+  padding-top: 6px;
+}
+.repoHeading .cardhead {
+  min-width: 0;
+}
+.repoHeading .iconTrigger :is(.mark, .appicon) {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
 }
 .iconTrigger:hover {
   outline: 2px solid #d9d5fd;
@@ -744,11 +786,6 @@ form.sync-settings input {
   }
 }
 
-.appearance h3 {
-  font-size: 14px;
-  font-weight: 550;
-  margin: 0 0 10px;
-}
 .appearance [role="group"] {
   display: flex;
   gap: 3px;
@@ -1087,4 +1124,134 @@ article[data-noted="true"] {
 .fileHost .files button {
   min-height: 35px;
   font-size: 14px;
+}
+
+.preferences {
+  width: min(690px, 96vw);
+  max-height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.preferences[open] {
+  display: flex;
+  flex-direction: column;
+}
+.preferences > section {
+  padding: 14px 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.preferencesBody {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  min-height: 0;
+  height: 400px;
+}
+.preferences [role="tablist"] {
+  padding: 16px 10px;
+  background: var(--page);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.preferences [role="tab"] {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 4px;
+}
+.preferences [aria-selected="true"] {
+  color: var(--accent);
+  background: var(--hover);
+  font-weight: 620;
+}
+.preferences [role="tabpanel"] {
+  padding: 24px;
+  overflow: auto;
+}
+.preferences [role="tabpanel"] h2 {
+  font-size: 16px;
+}
+.preferences .actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 720px) {
+  .headline {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .headline .search {
+    flex: 1 0 100%;
+  }
+  .headline .newProject {
+    margin-left: auto;
+  }
+  .headline .sort,
+  .headline .newProject {
+    padding-inline: 9px;
+    height: 38px;
+    font-size: 12px;
+  }
+  .preferencesBody {
+    grid-template-columns: 116px minmax(0, 1fr);
+    height: 470px;
+  }
+  .preferences [role="tablist"] {
+    padding: 12px 5px;
+  }
+  .preferences [role="tab"] {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 5px;
+    padding: 9px 2px;
+  }
+  .preferences [role="tabpanel"] {
+    padding: 18px 14px;
+  }
+  .appearance [role="group"] {
+    flex-direction: column;
+  }
+  .preferences .appearance button {
+    flex-direction: row;
+  }
+}
+@media (max-width: 440px) {
+  .preferencesBody {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+  .preferences [role="tab"] {
+    font-size: 11px;
+  }
+  .headline .sort {
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .headline .sort:not(.filter) {
+    flex: 1.45;
+  }
+  .headline .newProject {
+    gap: 3px;
+  }
+  .headline .sort svg {
+    display: none;
+  }
+  .headline {
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .headline .sort,
+  .headline .newProject {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .headline .newProject svg {
+    display: none;
+  }
+  .repoHeading .cardTabs {
+    gap: 11px;
+  }
 }
