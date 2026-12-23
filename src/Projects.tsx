@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import { Markdown } from "./Markdown";
 import type { EditorView } from "@codemirror/view";
@@ -39,6 +40,28 @@ function Modal({
   expanded?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // The iOS keyboard can shrink the visual viewport without resizing the window.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!expanded || !viewport) return;
+    const fit = () => {
+      ref.current?.style.setProperty(
+        "--visible-height",
+        viewport.height + "px",
+      );
+      ref.current?.style.setProperty(
+        "--visible-top",
+        viewport.offsetTop + "px",
+      );
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [expanded]);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -65,11 +88,13 @@ function Modal({
 const empty: Project = { bugs: "", revisions: "", keys: [] };
 export type Section = "notes" | "keys";
 export function ProjectButtons({
+  showNotes,
   disabled,
   project,
   repo,
   open,
 }: {
+  showNotes: boolean;
   disabled: boolean;
   project?: Project;
   repo: Repo;
@@ -86,15 +111,17 @@ export function ProjectButtons({
       >
         <KeyRound size={17} />
       </button>
-      <button
-        disabled={disabled}
-        title="Notes"
-        aria-label={"Project notes for " + repo.full_name}
-        className={project && notes(project) ? "active" : ""}
-        onClick={() => open("notes")}
-      >
-        <NotebookPen size={17} />
-      </button>
+      {showNotes && (
+        <button
+          disabled={disabled}
+          title="Notes"
+          aria-label={"Project notes for " + repo.full_name}
+          className={project && notes(project) ? "active" : ""}
+          onClick={() => open("notes")}
+        >
+          <NotebookPen size={17} />
+        </button>
+      )}
     </>
   );
 }
@@ -211,6 +238,36 @@ export function InlineNotes({
     </div>
   );
 }
+function CopyNotes({ value }: { value: string }) {
+  const [label, setLabel] = useState("Copy");
+  useEffect(() => {
+    if (label === "Copy") return;
+    const timer = setTimeout(() => setLabel("Copy"), 2000);
+    return () => clearTimeout(timer);
+  }, [label]);
+  return (
+    <button
+      type="button"
+      aria-live="polite"
+      disabled={!value}
+      onClick={async () => {
+        try {
+          if (isTauri())
+            await invoke("copy_key", { value }).catch(() =>
+              navigator.clipboard.writeText(value),
+            );
+          else await navigator.clipboard.writeText(value);
+          setLabel("Copied");
+        } catch {
+          setLabel("Copy failed");
+        }
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function Editor({
   section,
   vault,
@@ -365,6 +422,7 @@ export function Editor({
         )}
         {vault.error && <p role="alert">{vault.error}</p>}
         <div className="actions">
+          {section === "notes" && <CopyNotes value={notes(draft)} />}
           <button type="button" onClick={close}>
             Cancel
           </button>

@@ -98,9 +98,10 @@ function App() {
         .then(setLuna)
         .catch(() => setLuna(false));
   }, []);
-  function buttons(repo: Repo) {
+  function buttons(repo: Repo, showNotes = true) {
     return (
       <ProjectButtons
+        showNotes={showNotes}
         disabled={!vault.ready}
         repo={repo}
         project={vault.data.projects[repo.id]}
@@ -360,7 +361,7 @@ function App() {
                           expand={() => edit({ repo, section: "notes" })}
                         />
                       }
-                      actions={buttons(repo)}
+                      actions={buttons(repo, false)}
                       editing={editing}
                       toggle={() => toggle(repo.id)}
                     />

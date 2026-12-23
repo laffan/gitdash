@@ -37,6 +37,8 @@ export async function request<T>(
       : AbortSignal.timeout(30000),
   });
   if (response.status === 409 && path.includes("/commits?")) return [] as T;
+  if (response.status === 409 && path.includes("/git/trees/"))
+    return { tree: [] } as T;
   if (!response.ok) {
     if (response.status === 401)
       throw Error("GitHub rejected this token. Check it in Settings.");
@@ -152,4 +154,29 @@ export function reconcileAccount(
     },
   );
   return { ...fresh, repos };
+}
+
+type TreeItem = { path: string; type: "tree" | "blob" | "commit"; sha: string };
+export type DirectoryData = { tree: TreeItem[]; truncated?: boolean };
+
+// Non-recursive requests keep the root inexpensive. Child tree IDs refer to
+// the same snapshot even if the default branch advances while browsing.
+export async function getDirectory(
+  token: string,
+  repo: Repo,
+  sha: string | undefined,
+  signal: AbortSignal,
+) {
+  const ref = encodeURIComponent(sha ?? repo.default_branch ?? "HEAD");
+  const data = await request<DirectoryData>(
+    token,
+    "/repos/" + repo.full_name + "/git/trees/" + ref,
+    signal,
+  );
+  data.tree.sort(
+    (a, b) =>
+      Number(b.type === "tree") - Number(a.type === "tree") ||
+      a.path.localeCompare(b.path),
+  );
+  return data;
 }

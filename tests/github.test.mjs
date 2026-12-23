@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getAccount, matches, reorder, request } from "../src/github.ts";
+import {
+  getDirectory,
+  getAccount,
+  matches,
+  reorder,
+  request,
+} from "../src/github.ts";
 
 test("loads every page and deduplicates repositories", async (t) => {
   const pages = [];
@@ -93,4 +99,43 @@ test("keeps loading indeterminate when the total is unavailable", async (t) => {
         }),
   );
   await getAccount("token", () => assert.fail("unexpected progress"));
+});
+
+test("loads one tree at a time, with folders first and nested listings by SHA", async (t) => {
+  const repo = { full_name: "example/orbit", default_branch: "release/next" };
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(url);
+    return Response.json({
+      tree: [
+        { path: "a.txt", type: "blob", sha: "a" },
+        { path: "src", type: "tree", sha: "abc" },
+      ],
+    });
+  });
+  const signal = new AbortController().signal;
+  const root = await getDirectory("test", repo, undefined, signal);
+  assert.deepEqual(requests, [
+    "https://api.github.com/repos/example/orbit/git/trees/release%2Fnext",
+  ]);
+  assert.equal(root.tree[0].path, "src");
+  await getDirectory("test", repo, root.tree[0].sha, signal);
+  assert.equal(
+    requests[1],
+    "https://api.github.com/repos/example/orbit/git/trees/abc",
+  );
+});
+test("an empty repository has an empty file listing", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 409 }),
+  );
+  const result = await getDirectory(
+    "test",
+    { full_name: "example/orbit" },
+    undefined,
+    new AbortController().signal,
+  );
+  assert.deepEqual(result.tree, []);
 });

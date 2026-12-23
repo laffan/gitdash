@@ -1,9 +1,13 @@
 import { Icon } from "./Luna";
-import { useState, useEffect, type ReactNode } from "react";
+import { memo, useState, useEffect, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Pin,
+  File,
+  Folder,
+  ChevronRight,
+  LoaderCircle,
   Tag,
   GitCommitHorizontal,
   ArrowUpRight,
@@ -14,7 +18,14 @@ import {
   Triangle,
   Hexagon,
 } from "lucide-react";
-import { request, type Commit, type Release, type Repo } from "./github";
+import {
+  getDirectory,
+  type DirectoryData,
+  request,
+  type Commit,
+  type Release,
+  type Repo,
+} from "./github";
 import { sample } from "./demo";
 
 export function age(date?: string | null) {
@@ -104,7 +115,7 @@ export function Card({
   controls,
   editing,
 }: Props) {
-  const [activity, setActivity] = useState(false);
+  const [tab, setTab] = useState("Notes");
   const [commits, setCommits] = useState<Commit[]>();
   const [release, setRelease] = useState<Release | null | "error">();
   const [error, setError] = useState("");
@@ -159,16 +170,32 @@ export function Card({
         {controls}
       </div>
       <div className="cardTabs" role="group" aria-label={"View for " + name}>
-        <button aria-pressed={!activity} onClick={() => setActivity(false)}>
-          Notes
-        </button>
-        <button aria-pressed={activity} onClick={() => setActivity(true)}>
-          Commits
-        </button>
+        {["Notes", "Commits", "Files"].map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
-      {!activity ? (
-        notes
-      ) : (
+      <div className="files" hidden={tab !== "Files"}>
+        <Directory
+          key={JSON.stringify([
+            account,
+            full_name,
+            repo.pushed_at,
+            repo.default_branch,
+            revision,
+          ])}
+          repo={repo}
+          token={token}
+          active={tab === "Files"}
+        />
+      </div>
+      {tab === "Notes" && notes}
+      {tab === "Commits" && (
         <div className="history">
           {error ? (
             <span>{error}</span>
@@ -220,3 +247,118 @@ export function Card({
     </article>
   );
 }
+
+// Keep a loaded directory mounted when collapsed or switching tabs.
+const Directory = memo(function Directory({
+  repo,
+  token,
+  active,
+  sha,
+  path = "",
+}: {
+  repo: Repo;
+  token: string;
+  active: boolean;
+  sha?: string;
+  path?: string;
+}) {
+  const [data, setData] = useState<DirectoryData>();
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const visible = sha ? open : active;
+  useEffect(() => {
+    if (!visible || data || error) return;
+    if (!token) {
+      setData({
+        tree: sha
+          ? [{ path: "main.ts", type: "blob", sha: "sample" }]
+          : [
+              { path: "src", type: "tree", sha: "src" },
+              { path: "README.md", type: "blob", sha: "readme" },
+            ],
+      });
+      return;
+    }
+    const controller = new AbortController();
+    getDirectory(token, repo, sha, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [visible, data, error, token, repo, sha]);
+  const spinner = visible && !data && !error && (
+    <LoaderCircle
+      className="spin"
+      size={14}
+      aria-label="Loading files"
+      role="status"
+    />
+  );
+  return (
+    <>
+      {sha ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronRight size={13} />
+          <Folder size={15} />
+          <span>{path.split("/").pop()}</span>
+          {spinner}
+        </button>
+      ) : (
+        spinner
+      )}
+      <div hidden={!visible} className={sha ? "children" : undefined}>
+        {error && (
+          <button title={error} onClick={() => setError("")}>
+            Couldn't load files · Retry
+          </button>
+        )}
+        {data?.tree.length === 0 && "Empty folder"}
+        {data?.tree.map((item) => {
+          const child = path ? path + "/" + item.path : item.path;
+          return item.type === "tree" ? (
+            <Directory
+              key={item.path}
+              repo={repo}
+              token={token}
+              sha={item.sha}
+              path={child}
+              active={active}
+            />
+          ) : (
+            <Link
+              key={item.path}
+              repo={repo}
+              title={child}
+              path={
+                token
+                  ? "/blob/HEAD/" +
+                    child.split("/").map(encodeURIComponent).join("/")
+                  : ""
+              }
+            >
+              <File size={14} />
+              <span>{item.path}</span>
+            </Link>
+          );
+        })}
+        {data?.truncated && (
+          <Link
+            repo={repo}
+            path={
+              "/tree/HEAD/" + path.split("/").map(encodeURIComponent).join("/")
+            }
+          >
+            View full folder on GitHub
+          </Link>
+        )}
+      </div>
+    </>
+  );
+});

@@ -27,10 +27,12 @@ The first successful refresh fills an encrypted repository cache. On subsequent 
 - Choose **New project** for a standalone title and notes card. You can reorder it alongside repositories and delete it with the trash button. It lives in GitDash and syncs with your other project data. Update all devices before syncing standalone projects because older builds cannot read those files.
 - Notes format Markdown inline. The current line reveals its markup while you edit. Headings are bold at the normal text size. In expanded notes, **New line** inserts a line break at the caret.
 - In **Settings → Appearance**, choose **Light**, **Dark** or **Match system** (default). This preference stays on the device.
-- Pinned cards open on **Notes**. Type directly on the card. Edits save after a short pause or when you leave the field. Use the lower-right expand button for a larger editor. Choose **Commits** for the three newest default-branch commits. The latest release stays visible on both tabs.
+- Pinned cards open on **Notes**. Type directly on the card. Edits save after a short pause or when you leave the field. Use the lower-right expand button for a larger editor. Choose **Commits** for the three newest default-branch commits. The latest release stays visible on all three tabs.
+- **Files** loads the default branch’s root when you first open the tab. Expand a folder to fetch its contents or select a file to open it on GitHub. Listings stay in memory while the card is mounted and reset on refresh.
+- In expanded notes, **Copy** copies the current Markdown draft without saving. At 840 pixels wide or less, the editor fills the window and the controls stay at the bottom while you scroll.
 - Drag a card by its dotted handle to open a space at the drop position, or choose **Reorder** and use the arrow buttons.
 - Use the refresh button to reload repositories, commits and releases.
-- Use the notebook icon on a card or repository row to edit **Notes**. Existing bug fixes and revision notes appear together in one text box.
+- Use the notebook icon on a repository row to edit **Notes**. Existing bug fixes and revision notes appear together in one text box.
 - Use the key icon to manage **API keys** separately. The copy button above each populated field works while the value stays masked. Unpinning keeps notes and keys.
 
 ## Luna icons

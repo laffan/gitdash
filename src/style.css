@@ -423,7 +423,7 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 710px) {
+@media (max-width: 840px) {
   .grid {
     grid-template-columns: 1fr;
   }
@@ -946,5 +946,105 @@ form.sync-settings input {
     font-size: 12px;
     gap: 4px;
     padding: 5px;
+  }
+}
+.files {
+  height: 105px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 10px 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.files a,
+.files button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 4px;
+  width: 100%;
+  min-height: 29px;
+  font: inherit;
+}
+.files a {
+  padding-left: 23px;
+}
+.files svg {
+  flex: none;
+  color: var(--muted);
+}
+.files button[aria-expanded="true"] > svg:first-child {
+  transform: rotate(90deg);
+}
+.files span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.files .children {
+  padding-left: 16px;
+}
+@media (max-width: 840px) {
+  body:has(.expanded[open]) {
+    overflow: hidden;
+  }
+  .project.expanded[open] {
+    position: fixed;
+    inset: var(--visible-top, 0px) 0 auto;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: var(--visible-height, 100dvh);
+    max-height: none;
+    overflow: hidden;
+    border-radius: 0;
+    padding: max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left));
+  }
+  .expanded section {
+    margin: 0 0 4px;
+  }
+  .expanded h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .expanded p {
+    margin: 0 0 6px;
+    max-height: 12vh;
+    overflow: auto;
+  }
+  .expanded form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .expanded .markdown {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  .expanded .cm-editor {
+    font-size: 16px;
+  }
+  .expanded .actions {
+    flex: none;
+    margin: 0;
+    padding: 9px 0 max(9px, env(safe-area-inset-bottom));
+  }
+  .expanded button {
+    min-height: 40px;
+  }
+  .expanded .primary {
+    padding-inline: 10px;
+  }
+  .files a,
+  .files button {
+    min-height: 35px;
   }
 }
