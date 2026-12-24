@@ -402,7 +402,7 @@ dialog {
   color: inherit;
 }
 dialog::backdrop {
-  background: #13182755;
+  background: rgb(0 0 0 / 50%);
 }
 dialog section {
   margin-top: 0;
@@ -671,9 +671,6 @@ form.sync-settings input {
 .project.expanded {
   width: min(840px, 94vw);
 }
-.project.expanded:has(.editorTitle)::backdrop {
-  background: rgb(0 0 0 / 80%);
-}
 .repoHeading {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -718,9 +715,6 @@ form.sync-settings input {
   padding: 0;
   border: 1px solid var(--line);
   box-shadow: 0 12px 42px #13182726;
-}
-.iconPopup::backdrop {
-  background: #13182712;
 }
 .iconPopup > div {
   padding: 15px 18px;
