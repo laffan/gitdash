@@ -1,8 +1,10 @@
+import { NoteArchive } from "./Archive";
 import { Appearance } from "./Appearance";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  Archive,
   Settings,
   Cloud,
   Moon,
@@ -119,6 +121,7 @@ function App() {
       />
     );
   }
+  const [archiveOpen, showArchive] = useState(false);
   const [review, showReview] = useState(false);
   const [tab, setTab] = useState<SettingsTab>("GitHub");
   const needsReview = !!(vault.proposal || vault.error);
@@ -290,6 +293,15 @@ function App() {
           <img src={logo} width="31" alt="" />
           GitDash
           <div className="tools">
+            <button
+              disabled={!vault.ready}
+              onClick={() => showArchive(true)}
+              title="Archive"
+              aria-label="Archive"
+            >
+              <Archive size={18} />
+              Archive
+            </button>
             <button
               aria-label="Refresh repositories"
               title="Refresh repositories"
@@ -505,6 +517,13 @@ function App() {
           )}
         </div>
       </main>
+      {archiveOpen && (
+        <NoteArchive
+          vault={vault}
+          demo={!account.id}
+          close={() => showArchive(false)}
+        />
+      )}
       {repoToEdit && (
         <Editor
           repo={repoToEdit.repo}

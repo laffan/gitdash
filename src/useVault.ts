@@ -10,6 +10,7 @@ import {
   seal,
   unseal,
   type State,
+  type ArchivedNote,
   type Config,
   type Data,
   type Proposal,
@@ -56,7 +57,9 @@ function createVault(account: number) {
     queue = task.then(() => {});
     return task;
   }
-  async function persist(state: State) {
+  // Local archive history survives sync imports and configuration changes.
+  async function persist({ data, config, archive = view.archive }: State) {
+    const state = { data, config, archive };
     if (device) {
       localStorage.setItem(slot, await seal(account, device, state));
       localStorage.removeItem(legacy);
@@ -66,7 +69,7 @@ function createVault(account: number) {
         JSON.stringify(state.data.pins.filter((id) => id >= 0)),
       );
     } else throw Error("Local storage is locked.");
-    publish({ data: state.data, config: state.config });
+    publish(state);
   }
   function file({ folder }: Config) {
     return {
@@ -181,6 +184,16 @@ function createVault(account: number) {
       drafts.get(id)?.title ?? view.data.projects[id]?.title ?? "",
     stageNote,
     flushNote,
+    editArchive: (change: (entries: ArchivedNote[]) => ArchivedNote[]) =>
+      run(async () => {
+        if (!view.ready)
+          throw Error("Unlock local data before editing the archive.");
+        await persist({
+          data: view.data,
+          config: view.config,
+          archive: change(view.archive ?? []),
+        });
+      }),
     configure: (password: string) =>
       run(async () => {
         if (!device || !view.ready)

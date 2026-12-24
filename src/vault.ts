@@ -15,7 +15,15 @@ export const snapshot = z.strictObject({
 export type Project = z.infer<typeof project>;
 export type Data = z.infer<typeof snapshot>;
 export type Config = { folder: string; password: string };
+const archivedNote = z.strictObject({
+  id: z.string(),
+  project: z.string(),
+  text: z.string(),
+  usedAt: z.number().int(),
+});
+export type ArchivedNote = z.infer<typeof archivedNote>;
 export const localState = z.strictObject({
+  archive: z.array(archivedNote).optional(),
   data: snapshot,
   config: z
     .strictObject({ folder: z.string(), password: z.string() })

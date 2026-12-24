@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { copyText } from "./clipboard";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import { Markdown } from "./Markdown";
 import type { EditorView } from "@codemirror/view";
@@ -242,11 +242,17 @@ export function InlineNotes({
     </div>
   );
 }
-function CopyNotes({ value, cut }: { value: string; cut?: () => void }) {
+function CopyNotes({
+  value,
+  cut,
+}: {
+  value: string;
+  cut?: () => Promise<boolean>;
+}) {
   const action = cut ? "Use" : "Copy";
   const [label, setLabel] = useState(action);
   useEffect(() => {
-    if (label === action) return;
+    if (label === action || label === "Copying…") return;
     const timer = setTimeout(() => setLabel(action), 2000);
     return () => clearTimeout(timer);
   }, [label, action]);
@@ -255,18 +261,15 @@ function CopyNotes({ value, cut }: { value: string; cut?: () => void }) {
       type="button"
       aria-live="polite"
       className={cut ? "primary" : undefined}
-      title={cut ? "Cut notes to clipboard" : "Copy notes to clipboard"}
+      title={
+        cut ? "Archive and cut notes to clipboard" : "Copy notes to clipboard"
+      }
       disabled={!value || label === "Copying…"}
       onClick={async () => {
         try {
           setLabel("Copying…");
-          if (isTauri())
-            await invoke("copy_key", { value }).catch(() =>
-              navigator.clipboard.writeText(value),
-            );
-          else await navigator.clipboard.writeText(value);
-          setLabel("Copied");
-          cut?.();
+          await copyText(value);
+          setLabel(cut && !(await cut()) ? "Archive failed" : "Copied");
         } catch {
           setLabel("Copy failed");
         }
@@ -430,7 +433,18 @@ export function Editor({
               </button>
               <CopyNotes
                 value={note.value}
-                cut={() => {
+                cut={async () => {
+                  const entry = {
+                    id: crypto.randomUUID(),
+                    project: repo.full_name,
+                    text: note.value,
+                    usedAt: Date.now(),
+                  };
+                  const saved = await vault.editArchive((items) => [
+                    entry,
+                    ...items,
+                  ]);
+                  if (!saved) return false;
                   const view = editor.current;
                   // Never clear edits made while the clipboard request was pending.
                   if (
@@ -438,13 +452,14 @@ export function Editor({
                     vault.note(repo.id) !== note.value ||
                     view.state.doc.toString() !== note.value
                   )
-                    return;
+                    return true;
                   view.dispatch({
                     changes: { from: 0, to: view.state.doc.length },
                     userEvent: "delete.cut",
                   });
                   void vault.flushNote(repo.id);
                   view.focus();
+                  return true;
                 }}
               />
             </>

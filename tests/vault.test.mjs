@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   seal,
+  localState,
   readData,
   reconcile,
   randomKey,
@@ -138,4 +139,19 @@ test("standalone projects round-trip through sync, keep their titles and never a
     current,
   );
   assert.deepEqual(removeProject(synced, 1), synced);
+});
+
+test("local archives are encrypted, separate from the sync snapshot and optional for existing installs", async () => {
+  const key = await localKey(randomKey());
+  const archive = [
+    { id: "1", project: "Project", text: "Used **draft**", usedAt: Date.now() },
+  ];
+  const state = { data: current, archive };
+  const raw = await seal(5, key, state);
+  assert.ok(!raw.includes(archive[0].text));
+  const restored = localState.parse(await unseal(5, key, raw));
+  assert.deepEqual(restored, state);
+  assert.deepEqual(localState.parse({ data: current }), { data: current });
+  const shared = await seal(5, password, restored.data);
+  assert.deepEqual(await readData(5, password, shared), current);
 });
