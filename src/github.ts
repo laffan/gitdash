@@ -180,3 +180,25 @@ export async function getDirectory(
   );
   return data;
 }
+
+export function repositorySlug(title: string) {
+  return title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-/, "").slice(0, 100).replace(/-$/, "");
+}
+
+export async function createRepository(token: string, name: string): Promise<Repo> {
+  const response = await fetch("https://api.github.com/user/repos", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name, private: true }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (response.status === 403) throw Error("Your GitHub token needs permission to create private repositories.");
+  if (response.status === 422) throw Error("GitHub rejected this repository name. Refresh to check for an existing repository, or change the project title.");
+  if (!response.ok) throw Error("GitHub could not create the repository (" + response.status + ").");
+  return response.json();
+}

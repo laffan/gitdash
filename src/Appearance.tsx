@@ -7,7 +7,19 @@ const choices = [
   ["light", "Light", Sun],
   ["dark", "Dark", Moon],
 ] as const;
+const fonts = new Map([
+  ["Menlo", "Menlo, ui-monospace, monospace"],
+  ["System", "system-ui, sans-serif"],
+  ["Georgia", "Georgia, serif"],
+]);
+const sizes = Array.from({ length: 21 }, (_, index) => String(index + 12));
+
 function apply() {
+  const style = document.documentElement.style;
+  style.setProperty("--notes-font", fonts.get(localStorage.getItem("notes-font") ?? "") ?? fonts.get("Menlo")!);
+  const size = localStorage.getItem("notes-size");
+  if (size && sizes.includes(size)) style.setProperty("--notes-size", size + "px");
+  else style.removeProperty("--notes-size");
   const selected = localStorage.getItem("appearance");
   document.documentElement.dataset.theme =
     selected === "dark" || (selected !== "light" && system.matches)
@@ -41,6 +53,23 @@ export function Appearance() {
             {title}
           </button>
         ))}
+      </div>
+      <div className="notePreferences">
+        <label>
+          Notes font
+          <select defaultValue={localStorage.getItem("notes-font") ?? "Menlo"}
+            onChange={event => { localStorage.setItem("notes-font", event.target.value); apply(); }}>
+            {[...fonts.keys()].map(font => <option key={font}>{font}</option>)}
+          </select>
+        </label>
+        <label>
+          Notes font size
+          <select defaultValue={localStorage.getItem("notes-size") ?? ""}
+            onChange={event => { localStorage.setItem("notes-size", event.target.value); apply(); }}>
+            <option value="">Automatic</option>
+            {sizes.map(size => <option key={size} value={size}>{size} px</option>)}
+          </select>
+        </label>
       </div>
     </div>
   );

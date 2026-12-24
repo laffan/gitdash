@@ -4,6 +4,7 @@ import { Markdown } from "./Markdown";
 import type { EditorView } from "@codemirror/view";
 import { CopyKey } from "./Luna";
 import {
+  Rocket,
   KeyRound,
   NotebookPen,
   Maximize2,
@@ -23,6 +24,8 @@ import {
   type Data,
   type Project,
 } from "./vault";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { createRepository, repositorySlug } from "./github";
 import type { Account, Repo } from "./github";
 
 export function Modal({
@@ -129,18 +132,43 @@ export function ProjectCard({
   vault,
   id,
   controls,
+  account,
+  token,
+  onCreated,
   focus,
   expand,
 }: {
   vault: Vault;
   id: number;
   controls: ReactNode;
+  account: Account;
+  token: string;
+  onCreated: (repo: Repo) => void;
   focus: boolean;
   expand: (repo: NoteTarget) => void;
 }) {
   const saved = vault.title(id);
   const [, render] = useState(0);
   const [confirming, confirm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const slug = repositorySlug(saved);
+  const fullName = account.login + "/" + slug;
+  const existing = account.repos.find(item => item.full_name.toLowerCase() === fullName.toLowerCase());
+  const action = existing ? "Open " + existing.full_name : "Create private repository " + fullName;
+  async function openRepository() {
+    setCreating(true);
+    setError("");
+    try {
+      const target = existing ?? await createRepository(token, slug);
+      if (!existing) onCreated(target);
+      await openUrl("https://github.com/" + target.full_name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCreating(false);
+    }
+  }
   const repo = { id, full_name: saved || "Untitled project" };
   return (
     <article className="standalone" data-noted={!!vault.note(id).trim()}>
@@ -160,6 +188,14 @@ export function ProjectCard({
           onBlur={() => void vault.flushNote(id)}
         />
         <button
+          title={!token ? "Connect GitHub to create a repository" : !slug ? "Enter a project title with letters or numbers" : action}
+          aria-label={action}
+          disabled={!token || !slug || creating}
+          onClick={openRepository}
+        >
+          <Rocket size={16} />
+        </button>
+        <button
           title="Delete project"
           aria-label={"Delete " + repo.full_name}
           onClick={() => confirm(true)}
@@ -168,6 +204,7 @@ export function ProjectCard({
         </button>
         {controls}
       </div>
+      {error && <p role="alert">{error}</p>}
       <InlineNotes vault={vault} repo={repo} expand={() => expand(repo)} />
       {confirming && (
         <Modal title="Delete project?" close={() => confirm(false)}>

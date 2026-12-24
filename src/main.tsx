@@ -411,6 +411,13 @@ function App() {
                   if (id < 0)
                     return (
                       <ProjectCard
+                        account={account}
+                        token={token}
+                        onCreated={repo => setAccount(current =>
+                          current.id === account.id && !current.repos.some(item => item.id === repo.id)
+                            ? { ...current, repos: [...current.repos, repo] }
+                            : current
+                        )}
                         id={id}
                         vault={vault}
                         controls={controls}
@@ -642,7 +649,7 @@ function App() {
               </label>
               <p>
                 Grant read access to Contents and Metadata for the repositories
-                you want to track. GitDash saves the token in your system
+                you want to track. To use the rocket button, grant permission to create private repositories. GitDash saves the token in your system
                 credential store.
               </p>
               {error && <p role="alert">{error}</p>}
