@@ -1027,25 +1027,19 @@ form.sync-settings input {
   }
   .project.expanded[open] {
     position: fixed;
-    inset: var(--visible-top, 0px) 0 auto;
+    inset: calc(var(--visible-top, 0px) + 12px) 12px auto;
     display: flex;
     flex-direction: column;
     margin: 0;
-    width: 100%;
+    width: calc(100% - 24px);
     max-width: none;
-    height: var(--visible-height, 100dvh);
+    height: calc(var(--visible-height, 100dvh) - 24px);
     max-height: none;
     overflow: hidden;
-    border-radius: 0;
+    border-radius: 12px;
     padding: max(10px, env(safe-area-inset-top))
       max(12px, env(safe-area-inset-right)) 0
       max(12px, env(safe-area-inset-left));
-  }
-  .project.expanded[open]:has(.editorTitle) {
-    inset: calc(var(--visible-top, 0px) + 12px) 12px auto;
-    width: calc(100% - 24px);
-    height: calc(var(--visible-height, 100dvh) - 24px);
-    border-radius: 12px;
   }
   .expanded section {
     margin: 0 0 4px;

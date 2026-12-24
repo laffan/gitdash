@@ -1,5 +1,5 @@
 import { copyText } from "./clipboard";
-import { useRef, useState, useEffect, type ReactNode } from "react";
+import { useRef, useState, useEffect, type MouseEvent, type ReactNode } from "react";
 import { Markdown } from "./Markdown";
 import type { EditorView } from "@codemirror/view";
 import { CopyKey } from "./Luna";
@@ -28,6 +28,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { createRepository, repositorySlug } from "./github";
 import type { Account, Repo } from "./github";
 
+function isBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right ||
+    event.clientY < top || event.clientY >= bottom;
+}
+
 export function Modal({
   title,
   close,
@@ -42,6 +49,7 @@ export function Modal({
   expanded?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   // The iOS keyboard can shrink the visual viewport without resizing the window.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -72,6 +80,15 @@ export function Modal({
       ref={ref}
       aria-label={title}
       onClose={close}
+      onPointerDown={expanded ? (event) => {
+        pressedBackdrop.current = event.isPrimary && event.button === 0 && isBackdrop(event);
+      } : undefined}
+      onPointerCancel={expanded ? () => { pressedBackdrop.current = false; } : undefined}
+      onClick={expanded ? (event) => {
+        const dismiss = pressedBackdrop.current && isBackdrop(event);
+        pressedBackdrop.current = false;
+        if (dismiss) event.currentTarget.close();
+      } : undefined}
       className={
         wide ? "comparison" : expanded ? "project expanded" : "project"
       }
