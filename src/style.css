@@ -671,6 +671,9 @@ form.sync-settings input {
 .project.expanded {
   width: min(840px, 94vw);
 }
+.project.expanded:has(.editorTitle)::backdrop {
+  background: rgb(0 0 0 / 80%);
+}
 .repoHeading {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -918,7 +921,7 @@ form.sync-settings input {
 }
 .markdown .cm-editor {
   height: 100%;
-  font-size: var(--notes-size, 16px);
+  font-size: var(--notes-size, 15px);
   color: var(--text);
 }
 .markdown .cm-editor.cm-focused {
@@ -934,14 +937,14 @@ form.sync-settings input {
   line-height: 1.6;
   overflow: auto;
 }
-.markdown .cm-content {
-  caret-color: var(--text);
+.markdown .cm-cursor {
+  border-left-color: var(--text);
 }
 .markdown .cm-line {
   padding: 0 2px;
 }
 .inlineNotes .cm-editor {
-  font-size: var(--notes-size, 15px);
+  font-size: var(--notes-size, 14px);
   color: var(--secondary);
 }
 .inlineNotes .cm-content {
@@ -1044,6 +1047,12 @@ form.sync-settings input {
       max(12px, env(safe-area-inset-right)) 0
       max(12px, env(safe-area-inset-left));
   }
+  .project.expanded[open]:has(.editorTitle) {
+    inset: calc(var(--visible-top, 0px) + 12px) 12px auto;
+    width: calc(100% - 24px);
+    height: calc(var(--visible-height, 100dvh) - 24px);
+    border-radius: 12px;
+  }
   .expanded section {
     margin: 0 0 4px;
   }
@@ -1069,7 +1078,7 @@ form.sync-settings input {
     height: auto;
   }
   .expanded .cm-editor {
-    font-size: var(--notes-size, 18px);
+    font-size: var(--notes-size, 17px);
   }
   .expanded .actions {
     flex: none;
@@ -1406,5 +1415,5 @@ article[data-noted="true"] {
 }
 .archiveText, .archiveSnippet {
   font-family: var(--notes-font);
-  font-size: var(--notes-size, 16px);
+  font-size: var(--notes-size, 15px);
 }

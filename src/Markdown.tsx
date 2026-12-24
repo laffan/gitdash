@@ -3,6 +3,7 @@ import { EditorState, type Extension, type Range } from "@codemirror/state";
 import {
   EditorView,
   Decoration,
+  drawSelection,
   ViewPlugin,
   keymap,
   placeholder,
@@ -104,6 +105,8 @@ export function Markdown(props: Props) {
         spellcheck: "true",
       }),
       EditorView.lineWrapping,
+      // Anchor the caret to the rendered text inside the scrolling editor.
+      drawSelection({ drawRangeCursor: false }),
       history(),
       markdown({ extensions: GFM }),
       preview,
@@ -125,7 +128,28 @@ export function Markdown(props: Props) {
       extensions: extensions.current,
     });
     editor.current = view;
+    // WebKit may restore the editing session before its viewport has settled.
+    let frame = 0;
+    function refreshCaret() {
+      cancelAnimationFrame(frame);
+      if (document.hidden) return;
+      frame = requestAnimationFrame(() => {
+        if (!view.hasFocus || view.composing) return;
+        view.requestMeasure();
+        // Reposition the cursor layer even when the selection offset is unchanged.
+        view.dispatch({ selection: view.state.selection });
+      });
+    }
+    window.addEventListener("focus", refreshCaret);
+    window.addEventListener("pageshow", refreshCaret);
+    document.addEventListener("visibilitychange", refreshCaret);
+    window.visualViewport?.addEventListener("resize", refreshCaret);
     return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("focus", refreshCaret);
+      window.removeEventListener("pageshow", refreshCaret);
+      document.removeEventListener("visibilitychange", refreshCaret);
+      window.visualViewport?.removeEventListener("resize", refreshCaret);
       view.destroy();
       editor.current = null;
     };
