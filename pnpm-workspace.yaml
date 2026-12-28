@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@codemirror/view@6.44.4'
