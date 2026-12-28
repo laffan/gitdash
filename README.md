@@ -23,13 +23,15 @@ GitDash lists repositories available through the authenticated user's GitHub API
 
 The first successful refresh fills an encrypted repository cache. On subsequent launches you can work with the saved list while the refresh icon spins. GitDash checks GitHub in the background and writes only changed repository records. Notes, pins and keys live separately and stay editable during refresh.
 
-- Press **/** to search. Use **Filter** to show pinned repositories, repositories with notes, or just private or public repositories. Clear the search and select **All repositories** to see the cards again.
+- Press **/** to search. Use **Filter** to show pinned or active repositories, repositories with notes, or just private or public repositories. Clear the search and select **All repositories** to see the cards again.
+- Select the lightning bolt on a repository row to mark it **Active**. Active repositories have their own list between the pinned cards and the other repositories. A repository is either pinned or active, so choosing one replaces the other. Marks sync with your pins. Update all devices before marking repositories active because older builds cannot read those files. Files without active repositories stay compatible.
+- Drag the bottom edge of any pinned card to make all of them taller or shorter. Double-click the edge to restore the default. With the keyboard, focus the first card’s edge and use the up and down arrows. The height stays on the device.
 - Choose **New project** for a standalone title and notes card. You can reorder it alongside repositories and delete it with the trash button. It lives in GitDash and syncs with your other project data. Update all devices before syncing standalone projects because older builds cannot read those files.
 - Notes format Markdown inline. The current line reveals its markup while you edit. Headings are bold at the normal text size. In expanded notes, **New line** inserts a line break at the caret.
 - In **Settings → Appearance**, choose **Light**, **Dark** or **Match system** (default). This preference stays on the device.
 - Pinned cards open on **Notes**. Type directly on the card. Edits save after a short pause or when you leave the field. Use the lower-right expand button for a larger editor. Choose **Commits** for the three newest default-branch commits. The latest release stays visible on all three tabs.
 - **Files** loads the default branch’s root when you first open the tab. Expand a folder to fetch its contents or select a file to open it on GitHub. Use the lower-right expand button to browse a larger view with the same folders open. Listings stay in memory while the card is mounted and reset on refresh.
-- Inline and expanded notes autosave as you type. Cards and rows with notes have a tinted border. **Copy** keeps the note intact. **Use** copies the full Markdown to the clipboard and archives a copy before clearing the note. If copying or archiving fails, the note stays in the editor. Undo restores it while the editor is open. **Done** closes the editor. At 840 pixels wide or less, the editor fills the window and the controls stay at the bottom while you scroll.
+- Inline and expanded notes autosave as you type. Cards and rows with notes have a tinted background. **Copy** keeps the note intact. **Use** copies the full Markdown to the clipboard and archives a copy before clearing the note. If copying or archiving fails, the note stays in the editor. Undo restores it while the editor is open. **Done** closes the editor. At 840 pixels wide or less, the editor fills the window and the controls stay at the bottom while you scroll.
 - Open **Archive** in the header to browse used notes, newest first. Tap an entry to expand it and select text. Swipe right to copy the full note or left to delete it. The buttons offer the same actions. **Clear archive** asks for confirmation and leaves active notes alone.
 - The archive is encrypted per connected account on this device. It stays outside the sync file and survives sync reviews. Demo archives last only for the session.
 - Drag a card by its dotted handle to open a space at the drop position, or choose **Reorder** and use the arrow buttons.
@@ -41,7 +43,9 @@ The first successful refresh fills an encrypted repository cache. On subsequent 
 
 In **Settings → Luna**, save an OpenAI API key to enable icon discovery for existing and new pins. The key stays in the system credential store, outside the sync file. OpenAI usage is billed to that key. Removing the key disables automatic lookup. Manually chosen images remain available.
 
-GitDash scans the GitHub file tree locally. For a repository with suitable images, Luna sends up to 24 generic hints such as `tauri icon 128x128 png` to OpenAI’s `gpt-4.1-mini`. This also applies to private repositories. Automatic prompts exclude raw paths, repository names, source code, images, notes and project keys. The model can select a candidate by number. GitDash fetches the image from GitHub and falls back to its built-in symbols if discovery fails. Automatic selections are cached locally for seven days.
+GitDash scans the GitHub file tree locally. For a repository with suitable images, Luna sends up to 24 generic hints such as `tauri icon 128x128 png` to OpenAI’s `gpt-4.1-mini`. This also applies to private repositories. Automatic prompts exclude raw paths, repository names, source code, images, notes and project keys. The model can select a candidate by number. GitDash fetches the image from GitHub and falls back to its built-in symbols if discovery fails. Automatic selections are checked again after seven days.
+
+Downloaded icons are encrypted and saved on this device. They appear immediately when GitDash opens and are downloaded again only when the selected image changes.
 
 Click a pinned repository’s icon to change it.
 
@@ -69,13 +73,13 @@ The desktop app uses regular filesystem paths on macOS, Windows and Linux. The c
 ### Storage
 
 - The system credential store holds a random device key for each connected account. GitDash uses AES-256-GCM to protect local project data and sync settings in webview storage. Existing local pins migrate on first use.
-- GitDash stores repository metadata in IndexedDB, encrypted with a key derived from your GitHub token. Disconnecting clears this cache.
-- The shared file contains encrypted pin order, repository IDs, project titles, notes and API keys. It excludes GitHub login tokens, local paths and sync passphrases. Each write uses a new random salt and nonce with PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM. The file size limit is 4 MiB.
+- GitDash stores repository metadata and icons in IndexedDB, encrypted with a key derived from your GitHub token. Disconnecting clears this cache.
+- The shared file contains encrypted pin order, active repositories, repository IDs, project titles, notes and API keys. It excludes GitHub login tokens, local paths and sync passphrases. Each write uses a new random salt and nonce with PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM. The file size limit is 4 MiB.
 - Keep a backup before clearing webview storage or removing credentials. If you lose your sync passphrase, the shared file alone cannot restore your projects. A device with readable local data can create a new file in a different folder.
 
 ## Development
 
-- `npm run dev` runs a browser preview with sample activity. Demo projects and notes are temporary. API keys, GitHub authentication and file sync require the desktop app.
+- `npm run dev` runs a browser preview with sample activity. Demo projects, notes and active marks are temporary. API keys, GitHub authentication and file sync require the desktop app.
 - `npm test` runs the GitHub client and dashboard logic tests.
 - `npm run build` checks TypeScript and builds the frontend.
 - `npm run tauri build` creates a desktop bundle for the current platform.

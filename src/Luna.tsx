@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Check, Copy, Moon, X, RotateCcw } from "lucide-react";
 import { request, type Repo } from "./github";
 import { iconPath, candidates, validSha, validMime, type Asset } from "./icons";
+import { savedIcon, saveIcon, type SavedIcon } from "./cache";
 
 export function CopyKey({ value, label }: { value?: string; label: string }) {
   const [status, set] = useState("");
@@ -102,7 +103,7 @@ export function LunaSettings({
 }
 
 type Choice = { sha: string; mime: string };
-const pending = new Map<string, Promise<string | undefined>>();
+const pending = new Map<string, Promise<SavedIcon | undefined>>();
 const queue: Array<() => void> = [];
 let running = 0;
 
@@ -138,7 +139,7 @@ async function find(repo: Repo, token: string, account: number) {
   }
   if (!chosen) return;
   try {
-    return await imageUrl(token, base, chosen);
+    return await download(repo, token, base, chosen);
   } catch (err) {
     localStorage.removeItem(key);
     throw err;
@@ -186,13 +187,24 @@ async function suggest(
   const asset = index === null ? undefined : assets[index];
   return asset ? { sha: asset.sha, mime: asset.mime } : undefined;
 }
-async function imageUrl(token: string, base: string, chosen: Choice) {
+// A blob never changes, so a saved copy with the same SHA is always current.
+async function download(
+  repo: Repo,
+  token: string,
+  base: string,
+  chosen: Choice,
+): Promise<SavedIcon> {
+  const saved = savedIcon(repo.id);
+  if (saved?.sha === chosen.sha) return saved;
   const blob = await request<{
     encoding: string;
     content: string;
   }>(token, base + "blobs/" + chosen.sha);
   if (blob.encoding !== "base64" || !blob.content) throw Error("Invalid icon");
-  return "data:" + chosen.mime + ";base64," + blob.content.replace(/\s/g, "");
+  return {
+    sha: chosen.sha,
+    url: "data:" + chosen.mime + ";base64," + blob.content.replace(/\s/g, ""),
+  };
 }
 
 type Preference = { original?: boolean; choice?: Choice };
@@ -211,6 +223,13 @@ function preference(key: string): Preference {
   }
 }
 
+// A manual choice needs its exact image. Otherwise keep showing the last
+// automatic one while Luna checks for a replacement.
+function current(id: number, { choice }: Preference, enabled: boolean) {
+  const saved = savedIcon(id);
+  return (choice ? saved?.sha === choice.sha : enabled) ? saved : undefined;
+}
+
 export function Icon({
   repo,
   token,
@@ -227,7 +246,9 @@ export function Icon({
   const key = "iconPreference:" + account + ":" + repo.id;
   const base = "/repos/" + repo.full_name;
   const [pref, setPref] = useState(() => preference(key));
-  const [url, set] = useState<string>();
+  const [url, set] = useState(() =>
+    token ? current(repo.id, pref, enabled)?.url : undefined,
+  );
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [mode, choose] = useState<"instructions" | "path">(
@@ -236,26 +257,25 @@ export function Icon({
   const [input, setInput] = useState("");
   const popup = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const verified = useRef<{ sha: string; url: string } | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     const id = ++generation.current;
     if (!token || pref.original) return;
-    if (pref.choice && verified.current?.sha === pref.choice.sha) {
-      set(verified.current.url);
-      return;
-    }
     const load = pref.choice
-      ? imageUrl(token, base + "/git/", pref.choice)
+      ? download(repo, token, base + "/git/", pref.choice)
       : enabled
         ? lookup(repo, token, account)
         : null;
     load
-      ?.then((value) => {
-        if (id === generation.current) set(value);
+      ?.then((icon) => {
+        if (id !== generation.current) return;
+        set(icon?.url);
+        // Icons are a disposable cache, so a failed write only costs a download.
+        if (icon !== savedIcon(repo.id))
+          void saveIcon(token, repo.id, icon).catch(() => {});
       })
       .catch((err) => {
-        if (id === generation.current)
+        if (id === generation.current && !current(repo.id, pref, enabled))
           fail(
             typeof err === "string"
               ? err
@@ -319,12 +339,13 @@ export function Icon({
           );
       }
       const image = new Image();
-      image.src = await imageUrl(token, base + "/git/", choice);
+      const icon = await download(repo, token, base + "/git/", choice);
+      image.src = icon.url;
       await image.decode();
       if (id === generation.current) {
         apply({ choice });
-        verified.current = { sha: choice.sha, url: image.src };
-        set(image.src);
+        void saveIcon(token, repo.id, icon).catch(() => {});
+        set(icon.url);
       }
     } catch (err) {
       if (id === generation.current)
@@ -349,6 +370,7 @@ export function Icon({
             alt=""
             onError={() => {
               set(undefined);
+              void saveIcon(token, repo.id).catch(() => {});
               fail("Could not display this image.");
             }}
           />

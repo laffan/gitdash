@@ -1,4 +1,10 @@
-import { type ReactNode, useState } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import {
   DndContext,
   closestCenter,
@@ -18,6 +24,16 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ArrowLeft, ArrowRight } from "lucide-react";
 
 type Move = (from: number, to: number) => Promise<boolean>;
+
+// Height of the notes, commits or files area, shared by every pinned card.
+const heights = { min: 60, initial: 105, max: 640 };
+const clamp = (height: number) =>
+  Math.round(Math.min(heights.max, Math.max(heights.min, height)));
+function savedHeight() {
+  return clamp(
+    Number(localStorage.getItem("card-height")) || heights.initial,
+  );
+}
 function Slot({
   id,
   name,
@@ -25,10 +41,12 @@ function Slot({
   next,
   move,
   editing,
+  resizer,
   children,
 }: {
   id: number;
   name: string;
+  resizer: ReactNode;
   previous?: number;
   next?: number;
   move: Move;
@@ -85,6 +103,7 @@ function Slot({
         }}
       >
         {children(controls)}
+        {resizer}
       </div>
     </div>
   );
@@ -108,6 +127,46 @@ export function Board({
   );
   const [dragging, setDragging] = useState(false);
   const [optimistic, setOptimistic] = useState<number[]>();
+  const grid = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(savedHeight);
+  const [resizing, setResizing] = useState(false);
+  const drag = useRef<{ y: number; from: number; to: number; rows: number }>(
+    undefined,
+  );
+  function resize(next: number) {
+    setHeight(next);
+    localStorage.setItem("card-height", String(next));
+  }
+  function startResize(event: PointerEvent<HTMLElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    // Every row above grows too. Share the movement between them so that the
+    // edge stays under the pointer.
+    const bottom = handle.getBoundingClientRect().bottom;
+    const rows = new Set(
+      Array.from(grid.current!.children, (slot) =>
+        Math.round(slot.getBoundingClientRect().top),
+      ).filter((top) => top < bottom),
+    ).size;
+    drag.current = { y: event.clientY, from: height, to: height, rows };
+    setResizing(true);
+  }
+  function moveResize(event: PointerEvent) {
+    const current = drag.current;
+    if (!current) return;
+    current.to = clamp(
+      current.from + (event.clientY - current.y) / current.rows,
+    );
+    // Skip React while dragging. The cards only depend on this property.
+    grid.current!.style.setProperty("--card-body", current.to + "px");
+  }
+  function endResize() {
+    if (!drag.current) return;
+    resize(drag.current.to);
+    drag.current = undefined;
+    setResizing(false);
+  }
   const byId = new Map(cards.map((card) => [card.id, card]));
   const displayed =
     optimistic &&
@@ -148,7 +207,15 @@ export function Board({
         items={displayed.map((c) => String(c.id))}
         strategy={rectSortingStrategy}
       >
-        <div className={"grid" + (dragging ? " dragging" : "")}>
+        <div
+          ref={grid}
+          className={
+            "grid" +
+            (dragging ? " dragging" : "") +
+            (resizing ? " resizing" : "")
+          }
+          style={{ "--card-body": height + "px" } as CSSProperties}
+        >
           {displayed.map(({ id, name }, i) => (
             <Slot
               key={id}
@@ -158,6 +225,31 @@ export function Board({
               next={displayed[i + 1]?.id}
               move={place}
               editing={editing}
+              resizer={
+                <div
+                  className="resizer"
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Height of pinned cards"
+                  aria-valuemin={heights.min}
+                  aria-valuemax={heights.max}
+                  aria-valuenow={height}
+                  title="Drag to resize pinned cards. Double-click to reset."
+                  // They all set the same height, so one keyboard stop is enough.
+                  tabIndex={i ? -1 : 0}
+                  onPointerDown={startResize}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  onLostPointerCapture={endResize}
+                  onDoubleClick={() => resize(heights.initial)}
+                  onKeyDown={(event) => {
+                    const step = { ArrowUp: -15, ArrowDown: 15 }[event.key];
+                    if (!step) return;
+                    event.preventDefault();
+                    resize(clamp(height + step));
+                  }}
+                />
+              }
             >
               {(controls) => children(id, controls)}
             </Slot>

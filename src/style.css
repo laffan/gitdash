@@ -19,6 +19,7 @@
   --primary: #6053d9;
   --line: #e2e5ec;
   --accent: #6053d9;
+  --noted: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }
 header {
   background: var(--surface);
@@ -279,11 +280,9 @@ footer strong {
   padding: 5px 0 5px 4px;
 }
 .history {
-  margin: 15px 0;
-  min-height: 90px;
+  overflow-y: auto;
   color: var(--secondary);
   font-size: 13px;
-  flex: 1;
 }
 .history a {
   height: 30px;
@@ -342,7 +341,7 @@ select {
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16% 11% 14% 46px 46px 32px;
+  grid-template-columns: minmax(0, 1fr) 16% 11% 14% 46px 46px 50px 32px;
   align-items: center;
   padding: 0 21px;
   min-height: 55px;
@@ -361,7 +360,7 @@ select {
   min-height: 41px;
   border: 0;
 }
-.columns span:nth-last-child(-n + 3) {
+.columns span:nth-last-child(-n + 4) {
   text-align: center;
 }
 .row > div {
@@ -447,7 +446,7 @@ p {
   }
 
   .row {
-    grid-template-columns: minmax(0, 1fr) 70px 40px 42px 32px;
+    grid-template-columns: minmax(0, 1fr) 70px 40px 42px 46px 32px;
     padding: 0 12px;
   }
   .row > :nth-child(2),
@@ -608,7 +607,7 @@ form.sync-settings input {
 }
 @media (max-width: 520px) {
   .row {
-    grid-template-columns: minmax(0, 1fr) 40px 42px 32px;
+    grid-template-columns: minmax(0, 1fr) 36px 40px 42px 30px;
   }
   .row > :nth-child(4),
   .name span {
@@ -650,7 +649,7 @@ form.sync-settings input {
 .inlineNotes,
 .history {
   margin: 10px 0;
-  height: 105px;
+  height: var(--card-body);
   flex: none;
 }
 .inlineNotes {
@@ -852,6 +851,50 @@ form.sync-settings input {
 .movable {
   position: relative;
 }
+/* Overlap the card's edge and most of the gap below it. */
+.resizer {
+  position: absolute;
+  inset: auto 0 -10px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  outline: none;
+}
+.resizer::after {
+  content: "";
+  width: 44px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.resizer:is(:hover, :focus-visible, :active)::after {
+  opacity: 1;
+}
+@media (hover: none) {
+  .resizer:not(:focus-visible, :active)::after {
+    background: var(--muted);
+    opacity: 0.35;
+  }
+}
+.dragging .resizer {
+  visibility: hidden;
+}
+.resizing {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ns-resize;
+}
+/* Scroll anchoring would shift the page as rows above the viewport grow. */
+:root:has(.resizing) {
+  overflow-anchor: none;
+}
 .dragging,
 .dragging * {
   user-select: none;
@@ -894,7 +937,8 @@ form.sync-settings input {
 }
 .standalone .inlineNotes {
   flex: auto;
-  min-height: 180px;
+  /* Fill the space that tabs and releases take up on repository cards. */
+  min-height: calc(var(--card-body) + 75px);
 }
 .editorTitle {
   display: flex;
@@ -958,7 +1002,7 @@ form.sync-settings input {
 }
 .md-code {
   font-family: monospace;
-  background: var(--soft);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   border-radius: 3px;
 }
 .md-link {
@@ -985,7 +1029,7 @@ form.sync-settings input {
   }
 }
 .files {
-  height: 105px;
+  height: var(--card-body);
   overflow: auto;
   overscroll-behavior: contain;
   margin: 10px 0;
@@ -1087,19 +1131,14 @@ form.sync-settings input {
 nav img {
   border-radius: 23%;
 }
-[data-noted="true"] {
-  --note-border: color-mix(in srgb, var(--accent) 42%, var(--line));
-}
-article[data-noted="true"] {
-  border-color: var(--note-border);
-}
-.row[data-noted="true"] {
-  box-shadow: inset 0 0 0 1px var(--note-border);
+article[data-noted="true"],
+.row[data-noted="true"]:not(:hover) {
+  background: var(--noted);
 }
 .filePanel {
   position: relative;
   margin: 10px 0;
-  height: 105px;
+  height: var(--card-body);
 }
 .filePanel .files {
   margin: 0;

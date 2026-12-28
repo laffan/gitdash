@@ -11,6 +11,8 @@ const id = z.number().int();
 export const snapshot = z.strictObject({
   pins: z.array(id).refine((ids) => new Set(ids).size === ids.length),
   projects: z.record(z.string().regex(/^(0|-?[1-9]\d*)$/), project),
+  // Absent when empty, so builds without active repositories can still sync.
+  active: z.array(id).optional(),
 });
 export type Project = z.infer<typeof project>;
 export type Data = z.infer<typeof snapshot>;
@@ -196,6 +198,32 @@ export function updateProject(
   return { ...data, projects };
 }
 
+export type Level = "pinned" | "active";
+export function level(data: Data, id: number): Level | undefined {
+  if (data.pins.includes(id)) return "pinned";
+  if (data.active?.includes(id)) return "active";
+}
+
+// A repository sits at one level at a time, so choosing one leaves the other.
+export function setLevel(data: Data, id: number, next?: Level): Data {
+  const { pins, active = [], ...rest } = data;
+  const others = active.filter((item) => item !== id);
+  // Keep a stable order. The list follows the dashboard's sort, and two devices
+  // with the same selection should never look different to sync.
+  if (next === "active") others.push(id);
+  others.sort((a, b) => a - b);
+  return {
+    pins:
+      next !== "pinned"
+        ? pins.filter((pin) => pin !== id)
+        : pins.includes(id)
+          ? pins
+          : [...pins, id],
+    ...rest,
+    ...(others.length ? { active: others } : {}),
+  };
+}
+
 export function createProject(data: Data, id: number): Data {
   if (id >= 0 || data.projects[id])
     throw Error("Could not allocate a project ID.");
@@ -212,5 +240,5 @@ export function removeProject(data: Data, id: number): Data {
   if (id >= 0) return data;
   const projects = { ...data.projects };
   delete projects[id];
-  return { pins: data.pins.filter((pin) => pin !== id), projects };
+  return { ...data, pins: data.pins.filter((pin) => pin !== id), projects };
 }

@@ -155,3 +155,37 @@ test("local archives are encrypted, separate from the sync snapshot and optional
   const shared = await seal(5, password, restored.data);
   assert.deepEqual(await readData(5, password, shared), current);
 });
+
+test("a repository is either pinned or active, and files without active repositories keep the old format", async () => {
+  const { level, setLevel, removeProject, createProject } = await import(
+    "../src/vault.ts"
+  );
+  const marked = setLevel(setLevel(current, 9, "active"), 2, "active");
+  assert.deepEqual(marked.pins, [1]);
+  assert.deepEqual(marked.active, [2, 9]);
+  assert.equal(level(marked, 2), "active");
+  assert.equal(level(marked, 1), "pinned");
+  assert.equal(level(marked, 3), undefined);
+  assert.deepEqual(await readData(5, password, await seal(5, password, marked)), marked);
+
+  // Other edits keep the list, including deleting a standalone project.
+  const edited = removeProject(createProject(marked, -7), -7);
+  assert.equal(JSON.stringify(edited), JSON.stringify(marked));
+  assert.deepEqual(updateProject(marked, 1, "Text").active, [2, 9]);
+
+  const pinned = setLevel(marked, 2, "pinned");
+  assert.deepEqual(pinned.pins, [1, 2]);
+  assert.deepEqual(pinned.active, [9]);
+  assert.deepEqual(setLevel(pinned, 1, "pinned").pins, [1, 2]);
+  assert.equal(
+    JSON.stringify(setLevel(pinned, 9)),
+    JSON.stringify(current),
+  );
+});
+test("the same active repositories sync without a review, whatever order they were added in", async () => {
+  const { setLevel } = await import("../src/vault.ts");
+  const here = setLevel(setLevel(other, 8, "active"), 7, "active");
+  const there = setLevel(setLevel(other, 7, "active"), 8, "active");
+  const file = disk(await seal(5, password, there));
+  assert.equal(await reconcile(file, 5, password, here), null);
+});

@@ -32,7 +32,7 @@ import {
   type PageProgress,
   type Account,
 } from "./github";
-import { Card, Link, PinButton, age } from "./Card";
+import { ActiveButton, Card, Link, PinButton, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
 import { LunaSettings } from "./Luna";
@@ -47,9 +47,9 @@ import {
   Review,
 } from "./Projects";
 import type { Repo } from "./github";
-import { readCache, writeCache, clearCache } from "./cache";
+import { readCache, readIcons, writeCache, clearCache } from "./cache";
 import { Board } from "./Board";
-import { createProject } from "./vault";
+import { createProject, level, setLevel, type Level } from "./vault";
 import logo from "../logo.svg";
 import "./style.css";
 
@@ -104,12 +104,6 @@ function App() {
   const pins = vault.data.pins;
   const [repoToEdit, edit] = useState<{ repo: NoteTarget; section: Section }>();
   const [luna, setLuna] = useState(false);
-  useEffect(() => {
-    if (desktop)
-      invoke<boolean>("has_openai_key")
-        .then(setLuna)
-        .catch(() => setLuna(false));
-  }, []);
   function buttons(repo: Repo, showNotes = true) {
     return (
       <ProjectButtons
@@ -162,8 +156,15 @@ function App() {
     setError("");
     try {
       let key = token;
-      if (action === "startup")
+      if (action === "startup") {
+        const enabled = invoke<boolean>("has_openai_key")
+          .then(setLuna)
+          .catch(() => setLuna(false));
         key = (await invoke<string | null>("load_token")) ?? "";
+        // Have saved icons ready before the first cards render.
+        await enabled;
+        if (key) await readIcons(key).catch(() => {});
+      }
       if (action === "save") key = input.current!.value.trim();
       if (action === "disconnect") key = "";
       if (action === "startup" && key) {
@@ -186,6 +187,8 @@ function App() {
         : demo;
       if (action === "save" || action === "disconnect")
         await invoke("save_token", { token: key || null });
+      // Cached records can't be opened with a replacement token.
+      if (action === "save") await clearCache().catch(() => {});
       if (action === "save" || action === "disconnect") {
         setQuery("");
         setFilter("All");
@@ -237,9 +240,9 @@ function App() {
   function update(change: (ids: number[]) => number[]) {
     return vault.edit((data) => ({ ...data, pins: change(data.pins) }));
   }
-  function toggle(id: number) {
-    update((ids) =>
-      ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
+  function toggle(id: number, to: Level = "pinned") {
+    void vault.edit((data) =>
+      setLevel(data, id, level(data, id) === to ? undefined : to),
     );
   }
   useEffect(() => {
@@ -264,6 +267,8 @@ function App() {
           return !!vault.note(repo.id).trim();
         case "Pinned":
           return pins.includes(repo.id);
+        case "Active":
+          return level(vault.data, repo.id) === "active";
         case "Private":
           return repo.private;
         case "Public":
@@ -279,6 +284,85 @@ function App() {
           ? b.stargazers_count - a.stargazers_count
           : (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""),
     );
+  // Searching and filtering show one list of matches.
+  const active = filtering
+    ? []
+    : repos.filter((repo) => level(vault.data, repo.id) === "active");
+  const others = active.length
+    ? repos.filter((repo) => !active.includes(repo))
+    : repos;
+  function table(rows: Repo[]) {
+    return (
+      <div className="table">
+        <div className="row columns">
+          <span>Repository</span>
+          <span>Language</span>
+          <span>Stars</span>
+          <span>Updated</span>
+          <span>Keys</span>
+          <span>Notes</span>
+          <span>Active</span>
+          <span>Pin</span>
+        </div>
+        {rows.map((repo) => {
+          const current = level(vault.data, repo.id);
+          return (
+            <div
+              key={repo.id}
+              className="row"
+              data-noted={!!vault.note(repo.id).trim()}
+            >
+              <div className="name">
+                <BookMarked size={17} />
+                <Link repo={repo} title={repo.description ?? repo.full_name}>
+                  <span>{repo.full_name.split("/")[0]} / </span>
+                  {repo.name}
+                </Link>
+                {repo.private && (
+                  <LockKeyhole aria-label="Private" size={13} />
+                )}
+              </div>
+              <div>
+                {repo.language ? (
+                  <>
+                    <i style={{ background: colors[repo.language] ?? "#999" }} />
+                    {repo.language}
+                  </>
+                ) : (
+                  "—"
+                )}
+              </div>
+              <div>
+                <Star size={15} />
+                {repo.stargazers_count.toLocaleString()}
+              </div>
+              <time>{age(repo.pushed_at) || "—"}</time>
+              {buttons(repo)}
+              <ActiveButton
+                repo={repo}
+                active={current === "active"}
+                toggle={() => toggle(repo.id, "active")}
+              />
+              <PinButton
+                repo={repo}
+                active={current === "pinned"}
+                toggle={() => toggle(repo.id)}
+              />
+            </div>
+          );
+        })}
+        {!rows.length && (
+          <div className="empty">
+            {filtering
+              ? "No repositories match your search or filter."
+              : repos.length
+                ? "All of your repositories are active."
+                : "No repositories available to this token."}
+          </div>
+        )}
+      </div>
+    );
+  }
   function open(section: SettingsTab = needsReview ? "File sync" : "GitHub") {
     setTab(section);
     settings.current?.showModal();
@@ -360,6 +444,7 @@ function App() {
             >
               <option value="All">All repositories</option>
               <option>Pinned</option>
+              <option>Active</option>
               <option>With notes</option>
               <option>Private</option>
               <option>Public</option>
@@ -457,72 +542,26 @@ function App() {
             )}
           </>
         )}
+        {!!active.length && (
+          <>
+            <section>
+              <h2>Active</h2>
+              <b>{active.length}</b>
+            </section>
+            {table(active)}
+          </>
+        )}
         <section>
-          <h2>{filtering ? "Search results" : "All repositories"}</h2>
-          <b>{repos.length}</b>
+          <h2>
+            {filtering
+              ? "Search results"
+              : active.length
+                ? "Other repositories"
+                : "All repositories"}
+          </h2>
+          <b>{others.length}</b>
         </section>
-        <div className="table">
-          <div className="row columns">
-            <span>Repository</span>
-            <span>Language</span>
-            <span>Stars</span>
-            <span>Updated</span>
-            <span>Keys</span>
-            <span>Notes</span>
-            <span>Pin</span>
-          </div>
-          {repos.map((repo) => {
-            const active = pins.includes(repo.id);
-            return (
-              <div
-                key={repo.id}
-                className="row"
-                data-noted={!!vault.note(repo.id).trim()}
-              >
-                <div className="name">
-                  <BookMarked size={17} />
-                  <Link repo={repo} title={repo.description ?? repo.full_name}>
-                    <span>{repo.full_name.split("/")[0]} / </span>
-                    {repo.name}
-                  </Link>
-                  {repo.private && (
-                    <LockKeyhole aria-label="Private" size={13} />
-                  )}
-                </div>
-                <div>
-                  {repo.language ? (
-                    <>
-                      <i
-                        style={{ background: colors[repo.language] ?? "#999" }}
-                      />
-                      {repo.language}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </div>
-                <div>
-                  <Star size={15} />
-                  {repo.stargazers_count.toLocaleString()}
-                </div>
-                <time>{age(repo.pushed_at) || "—"}</time>
-                {buttons(repo)}
-                <PinButton
-                  repo={repo}
-                  active={active}
-                  toggle={() => toggle(repo.id)}
-                />
-              </div>
-            );
-          })}
-          {!repos.length && (
-            <div className="empty">
-              {filtering
-                ? "No repositories match your search or filter."
-                : "No repositories available to this token."}
-            </div>
-          )}
-        </div>
+        {table(others)}
       </main>
       {archiveOpen && (
         <NoteArchive

@@ -26,28 +26,39 @@ async function cacheKey(token: string) {
   );
 }
 function database() {
-  return openDB("gitdash-repositories", 1, {
-    upgrade(db) {
-      db.createObjectStore("repos");
+  return openDB("gitdash-repositories", 2, {
+    upgrade(db, version) {
+      if (version < 1) db.createObjectStore("repos");
+      db.createObjectStore("icons");
     },
   });
 }
 type Row = { id: number; iv: Uint8Array<ArrayBuffer>; content: ArrayBuffer };
-function params(id: number, iv: Uint8Array<ArrayBuffer>) {
-  return { name: "AES-GCM", iv, additionalData: utf8.encode(String(id)) };
+type Scope = "" | "icon:";
+function params(id: number, iv: Uint8Array<ArrayBuffer>, scope: Scope) {
+  return { name: "AES-GCM", iv, additionalData: utf8.encode(scope + id) };
 }
 async function encode(
   key: CryptoKey,
   id: number,
   value: unknown,
+  scope: Scope = "",
 ): Promise<Row> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const content = await crypto.subtle.encrypt(
-    params(id, iv),
+    params(id, iv, scope),
     key,
     utf8.encode(JSON.stringify(value)),
   );
   return { id, iv, content };
+}
+async function decode(key: CryptoKey, row: Row, scope: Scope = "") {
+  const bytes = await crypto.subtle.decrypt(
+    params(row.id, row.iv, scope),
+    key,
+    row.content,
+  );
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 export async function readCache(token: string): Promise<Account | undefined> {
   const db = await database();
@@ -55,16 +66,7 @@ export async function readCache(token: string): Promise<Account | undefined> {
     const rows: Row[] = await db.getAll("repos");
     if (!rows.length) return;
     const key = await cacheKey(token);
-    const decoded = await Promise.all(
-      rows.map(async (row) => {
-        const bytes = await crypto.subtle.decrypt(
-          params(row.id, row.iv),
-          key,
-          row.content,
-        );
-        return JSON.parse(new TextDecoder().decode(bytes));
-      }),
-    );
+    const decoded = await Promise.all(rows.map((row) => decode(key, row)));
     // GitHub repo IDs are positive. Row zero is the account header.
     if (rows[0].id !== 0) return;
     const [{ id, login }, ...repos] = decoded;
@@ -97,11 +99,15 @@ export async function writeCache(
   );
   const db = await database();
   try {
-    const tx = db.transaction("repos", "readwrite");
+    const tx = db.transaction(["repos", "icons"], "readwrite");
+    const store = tx.objectStore("repos");
     await Promise.all([
-      reset ? tx.store.clear() : undefined,
-      ...Array.from(existing.keys(), (id) => tx.store.delete(id)),
-      ...rows.map((row) => tx.store.put(row, row.id)),
+      reset ? store.clear() : undefined,
+      ...Array.from(existing.keys(), (id) => [
+        store.delete(id),
+        tx.objectStore("icons").delete(id),
+      ]).flat(),
+      ...rows.map((row) => store.put(row, row.id)),
       tx.done,
     ]);
   } finally {
@@ -109,9 +115,48 @@ export async function writeCache(
   }
 }
 export async function clearCache() {
+  icons.clear();
   const db = await database();
   try {
-    await db.clear("repos");
+    await Promise.all([db.clear("repos"), db.clear("icons")]);
+  } finally {
+    db.close();
+  }
+}
+
+// Decrypted icons stay in memory so that cards can draw them on first render.
+export type SavedIcon = { sha: string; url: string };
+const icons = new Map<number, SavedIcon>();
+export function savedIcon(id: number) {
+  return icons.get(id);
+}
+export async function readIcons(token: string) {
+  icons.clear();
+  const db = await database();
+  try {
+    const rows: Row[] = await db.getAll("icons");
+    if (!rows.length) return;
+    const key = await cacheKey(token);
+    // One unreadable icon can be downloaded again without losing the others.
+    await Promise.all(
+      rows.map(async (row) => {
+        const icon = await decode(key, row, "icon:").catch(() => undefined);
+        if (icon) icons.set(row.id, icon);
+      }),
+    );
+  } finally {
+    db.close();
+  }
+}
+export async function saveIcon(token: string, id: number, icon?: SavedIcon) {
+  if (icon) icons.set(id, icon);
+  else icons.delete(id);
+  const row =
+    icon && (await encode(await cacheKey(token), id, icon, "icon:"));
+  const db = await database();
+  try {
+    if (row) await db.put("icons", row, id);
+    else await db.delete("icons", id);
   } finally {
     db.close();
   }

@@ -16,6 +16,7 @@ import {
   ArrowUpRight,
   Layers,
   Orbit,
+  Gem,
   Zap,
   Box,
   Triangle,
@@ -73,15 +74,8 @@ export function Link({
     </a>
   );
 }
-export function PinButton({
-  repo,
-  active,
-  toggle,
-}: {
-  repo: Repo;
-  active: boolean;
-  toggle: () => void;
-}) {
+type LevelProps = { repo: Repo; active: boolean; toggle: () => void };
+export function PinButton({ repo, active, toggle }: LevelProps) {
   const label = (active ? "Unpin " : "Pin ") + repo.full_name;
   return (
     <button
@@ -91,6 +85,21 @@ export function PinButton({
       onClick={toggle}
     >
       <Pin size={17} fill={active ? "currentColor" : "none"} />
+    </button>
+  );
+}
+export function ActiveButton({ repo, active, toggle }: LevelProps) {
+  const label = active
+    ? "Remove " + repo.full_name + " from active"
+    : "Mark " + repo.full_name + " as active";
+  return (
+    <button
+      title={label}
+      aria-label={label}
+      className={active ? "active" : ""}
+      onClick={toggle}
+    >
+      <Zap size={17} fill={active ? "currentColor" : "none"} />
     </button>
   );
 }
@@ -126,7 +135,7 @@ export function Card({
   const [error, setError] = useState("");
 
   const { id, name, full_name } = repo;
-  const Symbol = [Orbit, Zap, Layers, Box, Triangle, Hexagon][id % 6];
+  const Symbol = [Orbit, Gem, Layers, Box, Triangle, Hexagon][id % 6];
   useEffect(() => {
     setError("");
 

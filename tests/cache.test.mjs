@@ -2,7 +2,14 @@ import "fake-indexeddb/auto";
 import { openDB } from "idb";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clearCache, readCache, writeCache } from "../src/cache.ts";
+import {
+  clearCache,
+  readCache,
+  readIcons,
+  savedIcon,
+  saveIcon,
+  writeCache,
+} from "../src/cache.ts";
 import { reconcileAccount } from "../src/github.ts";
 
 const repo = (id) => ({
@@ -45,5 +52,38 @@ test("cache is credential-bound and writes only added, removed or changed GitHub
   });
   await clearCache();
   assert.equal(await readCache(token), undefined);
+  db.close();
+});
+
+test("icons survive a restart, stay encrypted and leave with their repository or credential", async () => {
+  const token = "example-token";
+  const icon = { sha: "a".repeat(40), url: "data:image/png;base64,c2VjcmV0" };
+  await writeCache(token, account);
+  await saveIcon(token, 1, icon);
+  await saveIcon(token, 2, icon);
+  // Drawn on first render, before any storage request completes.
+  assert.deepEqual(savedIcon(1), icon);
+  const db = await openDB("gitdash-repositories");
+  const [row] = await db.getAll("icons");
+  assert.ok(!Buffer.from(row.content).includes("c2VjcmV0"));
+
+  // readIcons starts from an empty memory cache, as a new session does.
+  await readIcons("different-token");
+  assert.equal(savedIcon(1), undefined);
+  await readIcons(token);
+  assert.deepEqual(savedIcon(1), icon);
+
+  await saveIcon(token, 2);
+  await readIcons(token);
+  assert.equal(savedIcon(2), undefined);
+
+  await writeCache(token, { ...account, repos: account.repos.slice(1) }, account);
+  await readIcons(token);
+  assert.equal(savedIcon(1), undefined);
+
+  await saveIcon(token, 3, icon);
+  await clearCache();
+  assert.equal(savedIcon(3), undefined);
+  assert.equal(await db.count("icons"), 0);
   db.close();
 });

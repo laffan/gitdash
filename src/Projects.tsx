@@ -639,6 +639,8 @@ export function Review({
     ...Object.keys(local.projects),
     ...Object.keys(remote?.projects ?? {}),
   ]);
+  // Only take up a row when at least one version uses the active level.
+  const showActive = !!(local.active ?? remote?.active);
   function column(data: Data, other: Data) {
     return (
       <div>
@@ -651,6 +653,20 @@ export function Review({
             </div>
           ))}
         </div>
+        {showActive && (
+          <div className="summary">
+            <h3>Active</h3>
+            {!data.active && <p>No active repositories</p>}
+            {data.active?.map((id) => (
+              <div
+                className={other.active?.includes(id) ? "" : "changed"}
+                key={id}
+              >
+                {name(id, data)}
+              </div>
+            ))}
+          </div>
+        )}
         {[...ids].map((id) => {
           const p = data.projects[id] ?? empty,
             q = other.projects[id] ?? empty;
@@ -715,7 +731,10 @@ export function Review({
           </div>
           <div
             className="versions details"
-            style={{ gridTemplateRows: "repeat(" + (ids.size + 1) + ",auto)" }}
+            style={{
+              gridTemplateRows:
+                "repeat(" + (ids.size + (showActive ? 2 : 1)) + ",auto)",
+            }}
           >
             {column(local, remote)}
             {column(remote, local)}
