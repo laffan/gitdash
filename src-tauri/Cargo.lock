@@ -1431,10 +1431,15 @@ dependencies = [
 
 [[package]]
 name = "gitdash"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "block2",
  "keyring",
+ "objc2",
+ "objc2-foundation",
+ "objc2-ui-kit",
  "reqwest",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

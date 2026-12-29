@@ -160,10 +160,17 @@ export function Markdown(props: Props) {
   useLayoutEffect(() => {
     const view = editor.current;
     // Only reset undo history after a real external change, e.g. an accepted sync.
-    if (view && view.state.doc.toString() !== props.value) {
+    const before = view?.state.doc.toString();
+    if (view && before !== props.value) {
+      // Sync can add another version around the text. Stay in this one.
+      const start = before ? Math.max(0, props.value.indexOf(before)) : 0;
+      const place = (offset: number) =>
+        Math.min(start + offset, props.value.length);
+      const { anchor, head } = view.state.selection.main;
       view.setState(
         EditorState.create({
           doc: props.value,
+          selection: { anchor: place(anchor), head: place(head) },
           extensions: extensions.current,
         }),
       );

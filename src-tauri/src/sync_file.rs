@@ -10,7 +10,7 @@ fn path(folder: &Path, account: u64) -> Result<PathBuf, String> {
     Ok(folder.join(format!("gitdash-{account}.json")))
 }
 
-fn read(path: &Path) -> Result<Option<String>, String> {
+pub fn read(path: &Path) -> Result<Option<String>, String> {
     let file = match File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
@@ -30,13 +30,8 @@ pub fn read_sync(folder: PathBuf, account: u64) -> Result<Option<String>, String
     read(&path(&folder, account)?)
 }
 
-pub fn write_sync(
-    folder: PathBuf,
-    account: u64,
-    expected: Option<String>,
-    contents: String,
-) -> Result<(), String> {
-    let dest = path(&folder, account)?;
+/// Write everything beside its destination, so that readers never see a part.
+pub fn stage(folder: &Path, contents: &str) -> Result<tempfile::NamedTempFile, String> {
     if contents.len() as u64 > LIMIT {
         return Err("Sync file exceeds 4 MiB.".into());
     }
@@ -44,6 +39,17 @@ pub fn write_sync(
     tmp.write_all(contents.as_bytes())
         .and_then(|_| tmp.as_file().sync_all())
         .map_err(|e| e.to_string())?;
+    Ok(tmp)
+}
+
+pub fn write_sync(
+    folder: PathBuf,
+    account: u64,
+    expected: Option<String>,
+    contents: String,
+) -> Result<(), String> {
+    let dest = path(&folder, account)?;
+    let tmp = stage(&folder, &contents)?;
     // Check again after staging so a stale review cannot replace a newer version.
     if read(&dest)? != expected {
         return Err("File changed again. Check for changes and review the latest version.".into());

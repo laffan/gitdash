@@ -8,6 +8,7 @@ import {
   KeyRound,
   NotebookPen,
   Maximize2,
+  Cloud as CloudIcon,
   CornerDownLeft,
   Eye,
   EyeOff,
@@ -16,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { Vault } from "./useVault";
+import type { Cloud, Vault } from "./useVault";
 import {
   notes,
   updateProject,
@@ -50,28 +51,6 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
-  // The iOS keyboard can shrink the visual viewport without resizing the window.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!expanded || !viewport) return;
-    const fit = () => {
-      ref.current?.style.setProperty(
-        "--visible-height",
-        viewport.height + "px",
-      );
-      ref.current?.style.setProperty(
-        "--visible-top",
-        viewport.offsetTop + "px",
-      );
-    };
-    fit();
-    viewport.addEventListener("resize", fit);
-    viewport.addEventListener("scroll", fit);
-    return () => {
-      viewport.removeEventListener("resize", fit);
-      viewport.removeEventListener("scroll", fit);
-    };
-  }, [expanded]);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -533,6 +512,88 @@ export function Editor({
   );
 }
 
+function Passphrase({
+  busy,
+  action,
+  icon,
+  submit,
+  children,
+}: {
+  busy: boolean;
+  action: string;
+  icon: ReactNode;
+  submit: (password: string) => Promise<boolean>;
+  children?: ReactNode;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [visible, show] = useState(false);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await submit(input.current!.value)) {
+          // Turning sync on can replace this form with its status.
+          if (input.current) input.current.value = "";
+          show(false);
+        }
+      }}
+    >
+      <label>
+        Sync passphrase
+        <span className="reveal">
+          <input
+            type={visible ? "text" : "password"}
+            ref={input}
+            required
+            minLength={12}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="At least 12 characters"
+          />
+          <button
+            type="button"
+            aria-label={visible ? "Hide passphrase" : "Show passphrase"}
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </span>
+      </label>
+      <div className="actions">
+        {children}
+        <button className="primary" disabled={busy}>
+          {icon}
+          {action}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CloudStatus({ cloud }: { cloud?: Cloud }) {
+  if (!cloud) return <p role="status">On.</p>;
+  const { uploaded, waiting, others, problem } = cloud;
+  return (
+    <>
+      <p role="status">
+        {uploaded === null
+          ? "On."
+          : uploaded
+            ? "On. Everything on this device is in iCloud."
+            : "On. This device’s latest changes are waiting to upload."}{" "}
+        {waiting
+          ? "Changes from another device are still downloading."
+          : others
+            ? "Changes from your other devices are included."
+            : "No other device has synced yet."}
+      </p>
+      {problem && <p role="alert">iCloud says: “{problem}”</p>}
+    </>
+  );
+}
+
 export function SyncSettings({
   vault,
   account,
@@ -542,70 +603,121 @@ export function SyncSettings({
   account: number;
   review: () => void;
 }) {
-  const password = useRef<HTMLInputElement>(null);
+  const { config, support } = vault;
+  const cloud = !!config && "icloud" in config;
+  const folder = config && "folder" in config ? config.folder : undefined;
+  const busy = vault.busy || !vault.ready;
   return (
     <div className="sync-settings">
-      <h2>File sync</h2>
+      <h2>Sync</h2>
       {!account ? (
         <p>
-          Connect GitHub in the desktop app to sync pins, notes and API keys.
+          Connect GitHub to sync pins, notes and API keys between your devices.
         </p>
       ) : (
         <>
-          {vault.config && (
+          {!config && support && (
             <p>
-              Syncing with {vault.config.folder}/gitdash-{account}.json
+              Choose a passphrase and use the same one on each device. It
+              encrypts your notes and keys before they leave this device. Keep
+              it safe. It cannot be recovered.
             </p>
           )}
-          <p>
-            Choose a local or cloud-synced folder. Use the same passphrase on
-            each device. Keep it safe. It cannot be recovered from the file.
-          </p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (await vault.configure(password.current!.value)) {
-                password.current!.value = "";
-                if (vault.get().proposal) review();
-              }
-            }}
-          >
-            <label>
-              Sync passphrase
-              <input
-                type="password"
-                ref={password}
-                required
-                minLength={12}
-                autoComplete="new-password"
-                placeholder="At least 12 characters"
-              />
-            </label>
-            <div className="actions">
-              {vault.config && (
-                <button
-                  type="button"
-                  disabled={vault.busy}
-                  onClick={vault.stop}
-                >
-                  Stop sync
+          {support && support.icloud !== "unavailable" && (
+            <section className="syncMethod" aria-label="iCloud">
+              <h3>
+                <CloudIcon size={16} /> iCloud
+              </h3>
+              {cloud ? (
+                <>
+                  <CloudStatus cloud={vault.cloud} />
+                  <div className="actions">
+                    <button disabled={vault.busy} onClick={vault.stop}>
+                      Turn off
+                    </button>
+                    <button
+                      className="right"
+                      disabled={vault.busy}
+                      onClick={() => void vault.check()}
+                    >
+                      {vault.busy ? "Checking…" : "Check now"}
+                    </button>
+                  </div>
+                </>
+              ) : support.icloud === "ready" ? (
+                <>
+                  <p>
+                    {folder
+                      ? "Replaces folder sync on this device. What is here is combined with what is in iCloud."
+                      : "What is on each device is combined. Later changes arrive by themselves."}
+                  </p>
+                  <Passphrase
+                    busy={busy}
+                    action={vault.busy ? "Turning on…" : "Turn on iCloud"}
+                    icon={<CloudIcon size={16} />}
+                    submit={vault.enableCloud}
+                  />
+                </>
+              ) : (
+                <>
+                  <p>
+                    {support.icloud === "off"
+                      ? "Sign in to iCloud on this device and turn on iCloud Drive for GitDash. Then try again."
+                      : "This build isn’t signed for iCloud. See docs/icloud.md in the GitDash repository."}
+                  </p>
+                  {support.icloud === "off" && (
+                    <button
+                      disabled={vault.busy}
+                      onClick={() => void vault.refreshSupport()}
+                    >
+                      Try again
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {support?.folders && !cloud && (
+            <section className="syncMethod" aria-label="Folder">
+              <h3>
+                <FolderOpen size={16} /> Folder
+              </h3>
+              <p>
+                {folder
+                  ? "Syncing with " + folder + "/gitdash-" + account + ".json"
+                  : "Choose a local folder or one that Dropbox or another provider syncs. You review changes from other computers before they apply."}
+              </p>
+              <Passphrase
+                busy={busy}
+                action="Choose folder"
+                icon={<FolderOpen size={16} />}
+                submit={async (password) => {
+                  const ok = await vault.configure(password);
+                  if (ok && vault.get().proposal) review();
+                  return ok;
+                }}
+              >
+                {folder && (
+                  <button
+                    type="button"
+                    disabled={vault.busy}
+                    onClick={vault.stop}
+                  >
+                    Stop sync
+                  </button>
+                )}
+              </Passphrase>
+              {folder && (
+                <button onClick={review}>
+                  {vault.proposal ? "Review changes" : "Sync status"}
                 </button>
               )}
-              <button className="primary" disabled={vault.busy || !vault.ready}>
-                <FolderOpen size={16} />
-                Choose folder
-              </button>
-            </div>
-          </form>
+            </section>
+          )}
           {vault.error && <p role="alert">{vault.error}</p>}
-          {vault.error && !vault.config && (
+          {vault.error && !config && (
             <button disabled={vault.busy} onClick={() => void vault.check()}>
               Try again
-            </button>
-          )}
-          {vault.config && (
-            <button onClick={review}>
-              {vault.proposal ? "Review changes" : "Sync status"}
             </button>
           )}
         </>
@@ -704,7 +816,7 @@ export function Review({
   }
   return (
     <Modal
-      title={remote ? "Review sync changes" : "File sync"}
+      title={remote ? "Review sync changes" : "Folder sync"}
       close={close}
       wide={!!remote}
     >

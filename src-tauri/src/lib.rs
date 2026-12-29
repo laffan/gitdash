@@ -1,3 +1,4 @@
+mod icloud;
 mod luna;
 mod storage;
 mod sync_file;
@@ -38,6 +39,30 @@ fn store_secret(name: &str, token: Option<String>) -> Result<(), String> {
     }
 }
 
+/// Have iOS match a theme chosen in GitDash. Otherwise the clock and battery
+/// are drawn for the system's theme and can vanish into the page.
+#[tauri::command]
+fn set_appearance(window: tauri::WebviewWindow, theme: Option<tauri::Theme>) {
+    #[cfg(target_os = "ios")]
+    let _ = window.with_webview(move |webview| {
+        use objc2_ui_kit::{UIUserInterfaceStyle, UIViewController};
+        let style = match theme {
+            Some(tauri::Theme::Dark) => UIUserInterfaceStyle::Dark,
+            Some(_) => UIUserInterfaceStyle::Light,
+            None => UIUserInterfaceStyle::Unspecified,
+        };
+        let controller = webview.view_controller().cast::<UIViewController>();
+        if let Some(controller) = unsafe { controller.as_ref() } {
+            match controller.view().and_then(|view| view.window()) {
+                Some(window) => window.setOverrideUserInterfaceStyle(style),
+                None => controller.setOverrideUserInterfaceStyle(style),
+            }
+        }
+    });
+    #[cfg(not(target_os = "ios"))]
+    let _ = (window, theme);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -51,6 +76,10 @@ pub fn run() {
             luna::select_icon,
             load_token,
             save_token,
+            set_appearance,
+            icloud::sync_support,
+            icloud::read_icloud,
+            icloud::write_icloud,
             storage::device_key,
             storage::choose_folder,
             storage::read_sync,

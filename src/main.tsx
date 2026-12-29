@@ -95,7 +95,7 @@ const tabs = [
   ["GitHub", GitBranch],
   ["Appearance", Palette],
   ["Luna", Moon],
-  ["File sync", Cloud],
+  ["Sync", Cloud],
 ] as const;
 type SettingsTab = (typeof tabs)[number][0];
 function App() {
@@ -363,7 +363,7 @@ function App() {
       </div>
     );
   }
-  function open(section: SettingsTab = needsReview ? "File sync" : "GitHub") {
+  function open(section: SettingsTab = needsReview ? "Sync" : "GitHub") {
     setTab(section);
     settings.current?.showModal();
     settings.current
@@ -398,9 +398,9 @@ function App() {
               aria-label="Settings"
               className={needsReview ? "attention" : ""}
               aria-description={
-                needsReview ? "File sync needs attention" : undefined
+                needsReview ? "Sync needs attention" : undefined
               }
-              title={needsReview ? "Settings · Check file sync" : "Settings"}
+              title={needsReview ? "Settings · Check sync" : "Settings"}
               onClick={() => open()}
             >
               <Settings />
@@ -413,7 +413,7 @@ function App() {
         {vault.error && (
           <p role="alert">
             {vault.error}{" "}
-            <button onClick={() => open("File sync")}>Settings</button>
+            <button onClick={() => open("Sync")}>Settings</button>
           </p>
         )}
         {error && (
@@ -586,7 +586,7 @@ function App() {
           close={() => showReview(false)}
           settings={() => {
             showReview(false);
-            open("File sync");
+            open("Sync");
           }}
         />
       )}
@@ -624,7 +624,7 @@ function App() {
                 id={"tab-" + i}
                 data-tab={name}
                 className={
-                  name === "File sync" && needsReview ? "attention" : ""
+                  name === "Sync" && needsReview ? "attention" : ""
                 }
                 role="tab"
                 aria-selected={tab === name}
@@ -671,7 +671,7 @@ function App() {
                   ? token
                     ? "Connected as " + account.login + "."
                     : "Viewing sample repositories. Connect GitHub to load your own."
-                  : "This browser preview uses sample data. Open the Tauri desktop app to connect GitHub."}
+                  : "This browser preview uses sample data. Open the GitDash app to connect GitHub."}
               </p>
               <label>
                 GitHub personal access token

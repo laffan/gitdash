@@ -16,7 +16,30 @@ export const snapshot = z.strictObject({
 });
 export type Project = z.infer<typeof project>;
 export type Data = z.infer<typeof snapshot>;
-export type Config = { folder: string; password: string };
+
+// Where each value in an iCloud replica came from. See merge.ts.
+const count = z.number().int().positive();
+const dot = z.tuple([z.string(), count]);
+const origins = {
+  seen: z.record(z.string(), count),
+  dots: z.record(z.string(), dot),
+  // Notes and keys that two devices changed at once: each version, whole.
+  forks: z.record(z.string(), z.array(z.tuple([dot, z.string()])).min(2)),
+};
+export const replica = z.strictObject({ data: snapshot, ...origins });
+export type Dot = z.infer<typeof dot>;
+export type Replica = z.infer<typeof replica>;
+
+const folderConfig = z.strictObject({
+  folder: z.string(),
+  password: z.string(),
+});
+const cloudConfig = z.strictObject({
+  icloud: z.literal(true),
+  password: z.string(),
+});
+export type FolderConfig = z.infer<typeof folderConfig>;
+export type CloudConfig = z.infer<typeof cloudConfig>;
 const archivedNote = z.strictObject({
   id: z.string(),
   project: z.string(),
@@ -27,10 +50,15 @@ export type ArchivedNote = z.infer<typeof archivedNote>;
 export const localState = z.strictObject({
   archive: z.array(archivedNote).optional(),
   data: snapshot,
-  config: z
-    .strictObject({ folder: z.string(), password: z.string() })
+  config: z.union([folderConfig, cloudConfig]).optional(),
+  // Kept after iCloud is turned off, so turning it on again can tell what
+  // changed meanwhile. `host` identifies the hardware: a backup restored to
+  // another device must not go on numbering edits as the original.
+  origin: z
+    .strictObject({ device: z.string(), host: z.string(), ...origins })
     .optional(),
 });
+export type Origin = NonNullable<z.infer<typeof localState>["origin"]>;
 export type State = z.infer<typeof localState>;
 export const same = (a: Data, b: Data) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -54,22 +82,35 @@ export function localKey(value: string) {
     "decrypt",
   ]);
 }
-async function derive(password: string, salt: string) {
-  const base = await crypto.subtle.importKey(
-    "raw",
-    utf8.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveKey"],
-  );
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt: decode(salt), iterations: 600000, hash: "SHA-256" },
-    base,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
+// Deriving a key is slow by design. Remember a few, so that checking for
+// changes and saving a note don't pay for it every time.
+const derived = new Map<string, Promise<CryptoKey>>();
+function derive(password: string, salt: string) {
+  const slot = salt + password;
+  const known = derived.get(slot);
+  if (known) return known;
+  const key = crypto.subtle
+    .importKey("raw", utf8.encode(password), "PBKDF2", false, ["deriveKey"])
+    .then((base) =>
+      crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: decode(salt),
+          iterations: 600000,
+          hash: "SHA-256",
+        },
+        base,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"],
+      ),
+    );
+  if (derived.size >= 16) derived.clear();
+  derived.set(slot, key);
+  return key;
 }
+export const newSalt = () =>
+  encode(crypto.getRandomValues(new Uint8Array(16)));
 const envelope = z.strictObject({
   version: z.literal(1),
   salt: z.string(),
@@ -88,12 +129,10 @@ function params(account: number, iv: string, shared: boolean) {
 export async function seal(
   account: number,
   secret: CryptoKey | string,
-  data: Data | State,
+  data: Data | State | Replica,
+  // Reusing a salt reuses its key. The nonce is new for every write.
+  salt = typeof secret === "string" ? newSalt() : "",
 ) {
-  const salt =
-    typeof secret === "string"
-      ? encode(crypto.getRandomValues(new Uint8Array(16)))
-      : "";
   const key = typeof secret === "string" ? await derive(secret, salt) : secret;
   const iv = encode(crypto.getRandomValues(new Uint8Array(12)));
   const result = await crypto.subtle.encrypt(
@@ -138,6 +177,14 @@ export async function readData(account: number, password: string, raw: string) {
   const parsed = snapshot.safeParse(await unseal(account, password, raw));
   if (!parsed.success) throw Error("This file has an unsupported data format.");
   return parsed.data;
+}
+
+export async function readReplica(
+  account: number,
+  password: string,
+  raw: string,
+) {
+  return replica.parse(await unseal(account, password, raw));
 }
 
 export type Proposal = { raw: string; data: Data };
