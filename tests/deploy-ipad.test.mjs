@@ -39,7 +39,9 @@ function fixture(t) {
   tool("ditto", 'echo "$3" > extracted; /bin/mkdir -p "$4/Payload/Example App.app"');
   tool("codesign", "exit 0");
   tool("security", "echo profile");
-  tool("plutil", `case "$2" in
+  // Like the real one, read the input, or writing it can fail with EPIPE.
+  tool("plutil", `[ "$6" != - ] || /bin/cat > /dev/null
+  case "$2" in
     CFBundleIdentifier) echo com.example.demo ;;
     CFBundleVersion) echo 42 ;;
     ProvisionedDevices) echo '["WIFI","SECOND"]' ;;
@@ -124,7 +126,7 @@ describe("iPad deployment CLI", { skip: process.platform === "win32" }, () => {
     f.tool("codesign", "exit 1");
     assert.match(f.run(ipa).stderr, /codesign failed/);
     f.tool("codesign", "exit 0");
-    f.tool("plutil", "echo '[]'");
+    f.tool("plutil", `[ "$6" != - ] || /bin/cat > /dev/null; echo '[]'`);
     assert.match(f.run(ipa).stderr, /isn't provisioned/);
     assert.equal(existsSync(f.path("installed")), false);
   });
