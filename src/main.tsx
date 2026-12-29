@@ -51,6 +51,7 @@ import { readCache, readIcons, writeCache, clearCache } from "./cache";
 import { Board } from "./Board";
 import { createProject, level, setLevel, type Level } from "./vault";
 import logo from "../logo.svg";
+import "./viewport";
 import "./style.css";
 
 const desktop = isTauri();
@@ -322,7 +323,7 @@ function App() {
                   <LockKeyhole aria-label="Private" size={13} />
                 )}
               </div>
-              <div>
+              <div className={repo.language ? "language" : undefined}>
                 {repo.language ? (
                   <>
                     <i style={{ background: colors[repo.language] ?? "#999" }} />
@@ -429,8 +430,15 @@ function App() {
               ref={search}
               aria-label="Search repositories"
               placeholder="Search repositories…"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              // The list is already filtered. Put the keyboard away to show it.
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
             />
             {!query && <kbd>/</kbd>}
           </label>
@@ -633,9 +641,9 @@ function App() {
                 onClick={() => setTab(name)}
                 onKeyDown={(e) => {
                   const next =
-                    e.key === "ArrowDown"
+                    e.key === "ArrowDown" || e.key === "ArrowRight"
                       ? (i + 1) % tabs.length
-                      : e.key === "ArrowUp"
+                      : e.key === "ArrowUp" || e.key === "ArrowLeft"
                         ? (i + tabs.length - 1) % tabs.length
                         : e.key === "Home"
                           ? 0

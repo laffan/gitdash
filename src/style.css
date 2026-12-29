@@ -3,6 +3,11 @@
   box-sizing: border-box;
 }
 :root {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Sheets keep this far from the edges of the screen, the keyboard included. */
+  --sheet-top: calc(12px + env(safe-area-inset-top));
+  --sheet-bottom: calc(12px + env(safe-area-inset-bottom));
   font:
     14px "Inter Variable",
     sans-serif;
@@ -21,13 +26,31 @@
   --accent: #6053d9;
   --noted: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }
+:root[data-keyboard="true"] {
+  --sheet-bottom: 12px;
+}
 header {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+/* Keep the page from scrolling behind the clock and battery. */
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: var(--surface);
 }
 nav,
 main {
-  width: min(1120px, 92%);
+  /* In landscape the notch is wider than the margin. */
+  width: min(
+    1120px,
+    92%,
+    100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))
+  );
   margin: auto;
 }
 nav,
@@ -81,10 +104,19 @@ button,
   border-radius: 7px;
   padding: 7px;
 }
-button:hover,
-.right:hover {
-  color: var(--accent);
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active {
   background: var(--hover);
+}
+/* A finger leaves the last thing it touched hovered. */
+@media (any-hover: hover) {
+  button:hover,
+  .right:hover {
+    color: var(--accent);
+    background: var(--hover);
+  }
 }
 button:disabled {
   opacity: 0.45;
@@ -110,7 +142,7 @@ svg {
   padding-left: 8px;
 }
 main {
-  padding: 26px 0 60px;
+  padding: 26px 0 calc(60px + env(safe-area-inset-bottom));
 }
 h2 {
   margin: 0;
@@ -226,9 +258,11 @@ a {
   color: inherit;
   text-decoration: none;
 }
-a:hover {
-  color: var(--accent);
-  text-decoration: underline;
+@media (any-hover: hover) {
+  a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 .mark {
   width: 35px;
@@ -329,7 +363,7 @@ footer a:last-child {
 .sort {
   position: relative;
 }
-select {
+.sort select {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -348,9 +382,6 @@ select {
   font-size: 13px;
   color: var(--secondary);
   border-top: 1px solid var(--line);
-}
-.row:hover {
-  background: var(--hover);
 }
 .row.columns {
   background: var(--soft);
@@ -605,24 +636,6 @@ p {
 form.sync-settings input {
   margin-top: 4px;
 }
-@media (max-width: 520px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) 36px 40px 42px 30px;
-  }
-  .row > :nth-child(4),
-  .name span {
-    display: none;
-  }
-  .cardhead > button {
-    padding: 5px;
-  }
-  .cardhead a {
-    font-size: 14px;
-  }
-  article {
-    padding-inline: 12px;
-  }
-}
 .cardTabs {
   display: flex;
   gap: 17px;
@@ -642,9 +655,13 @@ form.sync-settings input {
   color: var(--accent);
   border-color: var(--accent);
 }
-.cardTabs button:hover {
-  color: var(--accent);
+.cardTabs button:is(:hover, :active) {
   background: transparent;
+}
+@media (any-hover: hover) {
+  .cardTabs button:hover {
+    color: var(--accent);
+  }
 }
 .inlineNotes,
 .history {
@@ -708,6 +725,8 @@ form.sync-settings input {
   margin: 0;
 }
 .iconPopup {
+  left: var(--left);
+  top: var(--top);
   margin: 0;
   width: min(325px, 94vw);
   max-height: calc(100dvh - 16px);
@@ -1065,25 +1084,27 @@ form.sync-settings input {
 .files .children {
   padding-left: 16px;
 }
-@media (max-width: 840px) {
+@media (max-width: 840px), (max-height: 500px) {
   body:has(.expanded[open]) {
     overflow: hidden;
   }
   .project.expanded[open] {
     position: fixed;
-    inset: calc(var(--visible-top, 0px) + 12px) 12px auto;
+    inset: calc(var(--visible-top, 0px) + var(--sheet-top))
+      calc(12px + env(safe-area-inset-right)) auto
+      calc(12px + env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     margin: 0;
-    width: calc(100% - 24px);
+    width: auto;
     max-width: none;
-    height: calc(var(--visible-height, 100dvh) - 24px);
+    height: calc(
+      var(--visible-height, 100dvh) - var(--sheet-top) - var(--sheet-bottom)
+    );
     max-height: none;
     overflow: hidden;
     border-radius: 12px;
-    padding: max(10px, env(safe-area-inset-top))
-      max(12px, env(safe-area-inset-right)) 0
-      max(12px, env(safe-area-inset-left));
+    padding: 10px 12px 0;
   }
   .expanded section {
     margin: 0 0 4px;
@@ -1115,7 +1136,7 @@ form.sync-settings input {
   .expanded .actions {
     flex: none;
     margin: 0;
-    padding: 9px 0 max(9px, env(safe-area-inset-bottom));
+    padding: 9px 0;
   }
   .expanded button {
     min-height: 40px;
@@ -1132,8 +1153,19 @@ nav img {
   border-radius: 23%;
 }
 article[data-noted="true"],
-.row[data-noted="true"]:not(:hover) {
+.row[data-noted="true"] {
   background: var(--noted);
+}
+@media (any-hover: hover) {
+  .row:not(.columns):hover {
+    background: var(--hover);
+  }
+}
+/* There is no / key to press. */
+@media (any-hover: none) {
+  kbd {
+    display: none;
+  }
 }
 .filePanel {
   position: relative;
@@ -1164,7 +1196,7 @@ article[data-noted="true"],
 
 .preferences {
   width: min(690px, 96vw);
-  max-height: 92dvh;
+  max-height: min(92dvh, var(--visible-height, 100dvh) - 24px);
   padding: 0;
   overflow: hidden;
 }
@@ -1270,6 +1302,7 @@ article[data-noted="true"],
   }
   .headline .newProject {
     gap: 3px;
+    padding-inline: 10px;
   }
   .headline .sort svg {
     display: none;
@@ -1282,7 +1315,6 @@ article[data-noted="true"],
   .headline .sort,
   .headline .newProject {
     font-size: 11px;
-    padding-inline: 3px;
   }
   .headline .newProject svg {
     display: none;
@@ -1418,7 +1450,7 @@ article[data-noted="true"],
 @media (max-width: 840px) {
   .archiveList {
     height: auto;
-    margin-bottom: max(10px, env(safe-area-inset-bottom));
+    margin-bottom: 10px;
   }
 }
 @media (max-width: 360px) {
@@ -1440,7 +1472,352 @@ article[data-noted="true"],
   display: grid;
   gap: 5px;
 }
+.notePreferences select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
 .archiveText, .archiveSnippet {
   font-family: var(--notes-font);
   font-size: var(--notes-size, 15px);
+}
+
+.syncMethod {
+  display: block;
+  margin: 14px 0 4px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.syncMethod h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+}
+.syncMethod p {
+  margin: 8px 0 12px;
+}
+.reveal {
+  position: relative;
+  display: block;
+}
+.reveal input {
+  padding-right: 44px;
+}
+.reveal button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 42px;
+}
+
+/* Cards are in one column here, so earlier is up and later is down. */
+@media (max-width: 840px) {
+  .mover svg {
+    transform: rotate(90deg);
+  }
+}
+
+/* iPhone, in either orientation: everything has to work with a thumb. */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  nav {
+    height: 56px;
+  }
+  nav .tools {
+    gap: 0;
+    margin-right: -10px;
+  }
+  nav .tools button,
+  dialog > section > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .row:not(.columns) button,
+  .cardhead > button,
+  .archiveRow button:not(.archiveSummary) {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .headline :is(.search, .sort, .newProject),
+  main > section > button,
+  .actions button,
+  .syncMethod > button,
+  .appearance button {
+    min-height: 44px;
+  }
+  .repoHeading .cardTabs {
+    gap: 4px;
+    margin-left: -8px;
+  }
+  .repoHeading .cardTabs button {
+    min-height: 40px;
+    padding: 6px 8px 9px;
+  }
+  footer {
+    padding: 0;
+  }
+  footer a {
+    min-height: 48px;
+  }
+  .files a,
+  .files button,
+  .history a {
+    min-height: 40px;
+  }
+  .expandFiles,
+  .inlineNotes button {
+    right: -8px;
+    bottom: -8px;
+    width: 44px;
+    height: 44px;
+  }
+  .inlineNotes .cm-content,
+  .filePanel .files {
+    padding-right: 34px;
+  }
+  /* A whole edge that resizes gets in the way of scrolling. */
+  .resizer {
+    left: calc(50% - 44px);
+    right: auto;
+    width: 88px;
+  }
+  /* iOS zooms in on smaller text when it gets the keyboard. */
+  input,
+  select {
+    font-size: 16px;
+  }
+  /* Centred in what the keyboard leaves. */
+  dialog:not(.expanded)[open] {
+    position: fixed;
+    inset: calc(
+        var(--visible-top, 0px) +
+          (
+            var(--visible-height, 100dvh) + var(--sheet-top) -
+              var(--sheet-bottom)
+          ) / 2
+      )
+      0 auto;
+    translate: 0 -50%;
+    margin: 0 auto;
+    max-height: calc(
+      var(--visible-height, 100dvh) - var(--sheet-top) - var(--sheet-bottom)
+    );
+    overflow: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --sheet-top: max(12px, 4px + env(safe-area-inset-top));
+    --sheet-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  main {
+    padding-top: 14px;
+  }
+  main > section {
+    margin: 18px 0 8px;
+  }
+  .headline .search {
+    height: 44px;
+  }
+
+  /* The name gets a line to itself, with the language and date below it. */
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) repeat(4, 40px);
+    padding: 0 4px 0 12px;
+  }
+  .row:not(.columns) {
+    min-height: 60px;
+    align-content: center;
+    row-gap: 3px;
+  }
+  .row > :first-child {
+    grid-column: 1 / 3;
+    padding-right: 8px;
+  }
+  .row .name {
+    gap: 7px;
+    align-self: end;
+  }
+  .row .name > svg:first-child,
+  .row .name span,
+  .row.columns > :nth-child(4) {
+    display: none;
+  }
+  .row > .language,
+  .row > time {
+    display: flex;
+    grid-row: 2;
+    align-self: start;
+    gap: 5px;
+    padding-right: 9px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .row > .language {
+    grid-column: 1;
+  }
+  .row > .language i {
+    width: 8px;
+    height: 8px;
+  }
+  .row > .language + div + time {
+    grid-column: 2;
+  }
+  .row > :not(.language) + div + time {
+    grid-column: 1 / 3;
+  }
+  .row:not(.columns) > button {
+    grid-row: 1 / 3;
+  }
+  .row.columns {
+    font-size: 11px;
+  }
+
+  article {
+    padding: 8px 12px 0;
+  }
+  .repoHeading {
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .repoHeading .iconTrigger {
+    margin-top: 10px;
+  }
+  .repoHeading .iconTrigger :is(.mark, .appicon) {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+  .cardhead {
+    margin-right: -8px;
+  }
+  .cardhead .grip {
+    margin-right: 0;
+  }
+  .standalone .cardhead {
+    gap: 0;
+    margin-right: 0;
+    padding-bottom: 6px;
+  }
+
+  .project:not(.expanded) {
+    padding: 14px 18px 18px;
+  }
+
+  .preferences:not(.expanded)[open] {
+    inset: calc(var(--visible-top, 0px) + var(--sheet-top)) 12px auto;
+    translate: none;
+    width: auto;
+    max-width: none;
+    height: calc(
+      var(--visible-height, 100dvh) - var(--sheet-top) - var(--sheet-bottom)
+    );
+    overflow: hidden;
+  }
+  .preferences > section {
+    padding: 6px 6px 6px 18px;
+  }
+  .preferencesBody {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    height: auto;
+  }
+  .preferences [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    flex: none;
+    padding: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .preferences [role="tab"] {
+    margin: 0;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+  .preferences [role="tabpanel"] {
+    flex: 1;
+    padding: 20px 18px;
+  }
+  .preferences .appearance [role="group"] {
+    flex-direction: row;
+  }
+  .preferences .appearance button {
+    flex-direction: column;
+  }
+  .notePreferences label {
+    flex: 1;
+  }
+  .notePreferences select {
+    height: 44px;
+  }
+
+  /* Each key as two full-width fields. */
+  .keyentry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .keyentry .keyheading,
+  .keyheading > div,
+  .keyrow {
+    display: contents;
+  }
+  .keyentry .keyheading > label {
+    grid-area: 1 / 1;
+  }
+  .keyrow button {
+    grid-area: 1 / 2;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .keyrow input:first-child {
+    grid-area: 2 / 1 / auto / 3;
+    margin-bottom: 6px;
+  }
+  .keyheading > div > label {
+    grid-area: 3 / 1;
+    padding: 6px 0;
+  }
+  .keyheading > div > .copy {
+    grid-area: 3 / 2;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .keyrow input:nth-child(2) {
+    grid-area: 4 / 1 / auto / 3;
+  }
+}
+
+/* In landscape the keyboard leaves about 160px, so the controls go beside the
+   note. */
+@media (max-height: 500px) {
+  :root[data-keyboard="true"] .expanded {
+    > section {
+      display: none;
+    }
+    form {
+      display: grid;
+      grid-template: auto 1fr / minmax(0, 1fr) auto;
+      column-gap: 12px;
+    }
+    .markdown {
+      grid-area: 1 / 1 / 3 / 2;
+      margin-bottom: 10px;
+    }
+    .editorTitle {
+      grid-area: 1 / 2;
+    }
+    .actions {
+      grid-area: 2 / 2;
+      align-self: end;
+    }
+  }
 }

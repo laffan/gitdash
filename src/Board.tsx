@@ -66,6 +66,7 @@ function Slot({
   const controls = editing ? (
     <>
       <button
+        className="mover"
         aria-label={"Move " + name + " earlier"}
         disabled={previous === undefined}
         onClick={() => move(id, previous!)}
@@ -73,6 +74,7 @@ function Slot({
         <ArrowLeft />
       </button>
       <button
+        className="mover"
         aria-label={"Move " + name + " later"}
         disabled={next === undefined}
         onClick={() => move(id, next!)}

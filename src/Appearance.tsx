@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Monitor, Sun, Moon } from "lucide-react";
 
 const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -21,6 +22,11 @@ function apply() {
   if (size && sizes.includes(size)) style.setProperty("--notes-size", size + "px");
   else style.removeProperty("--notes-size");
   const selected = localStorage.getItem("appearance");
+  // On iOS the system draws the status bar, menus and keyboard to match.
+  if (isTauri())
+    void invoke("set_appearance", {
+      theme: selected === "dark" || selected === "light" ? selected : null,
+    }).catch(() => {});
   document.documentElement.dataset.theme =
     selected === "dark" || (selected !== "light" && system.matches)
       ? "dark"

@@ -290,20 +290,24 @@ export function Icon({
     const dialog = popup.current!,
       rect = trigger.current!.getBoundingClientRect();
     dialog.showModal();
-    dialog.style.maxHeight = Math.max(160, window.innerHeight - 16) + "px";
-    dialog.style.left =
+    // Variables, so that the stylesheet can centre it on a phone instead.
+    dialog.style.setProperty(
+      "--left",
       Math.max(
         8,
         Math.min(rect.left, window.innerWidth - dialog.offsetWidth - 8),
-      ) + "px";
-    dialog.style.top =
+      ) + "px",
+    );
+    dialog.style.setProperty(
+      "--top",
       Math.max(
         8,
         Math.min(
           rect.bottom + 6,
           window.innerHeight - dialog.offsetHeight - 62,
         ),
-      ) + "px";
+      ) + "px",
+    );
     dialog.querySelector("input")?.focus();
   }
   function apply(next: Preference) {
