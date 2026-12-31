@@ -73,7 +73,7 @@ Open **Settings → Sync** and choose one method per device. Both encrypt everyt
 
 ### iCloud
 
-For iPhone, iPad and Mac. Changes arrive by themselves and are combined, so there is nothing to review. If one note is edited in two places before they sync, it keeps both texts. The build has to be signed for an iCloud container: [Set up iCloud sync](docs/icloud.md).
+For iPhone, iPad and Mac. Changes arrive by themselves and are combined, so there is nothing to review. If one note is edited in two places before they sync, it keeps both texts. GitDash offers to turn it on when you connect GitHub. The build has to be signed for an iCloud container: [Set up iCloud sync](docs/icloud.md).
 
 ### A folder
 

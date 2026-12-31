@@ -572,6 +572,40 @@ function Passphrase({
   );
 }
 
+const passphraseHelp =
+  "Choose a passphrase and use the same one on each device. It encrypts your notes and keys before they leave this device. Keep it safe. It cannot be recovered.";
+
+/** Offered after connecting an account that doesn't sync on this device. */
+export function CloudSetup({
+  vault,
+  close,
+}: {
+  vault: Vault;
+  close: () => void;
+}) {
+  return (
+    <Modal title="Keep your data in iCloud" close={close}>
+      <p>
+        Your pins, notes and project API keys are saved on this device. Turn on
+        iCloud to save them to iCloud Drive as well and keep your iPhone, iPad
+        and Mac in step.
+      </p>
+      <p>{passphraseHelp}</p>
+      <Passphrase
+        busy={vault.busy}
+        action={vault.busy ? "Turning on…" : "Turn on iCloud"}
+        icon={<CloudIcon size={16} />}
+        submit={vault.enableCloud}
+      >
+        <button type="button" disabled={vault.busy} onClick={close}>
+          Not now
+        </button>
+      </Passphrase>
+      {vault.error && <p role="alert">{vault.error}</p>}
+    </Modal>
+  );
+}
+
 function CloudStatus({ cloud }: { cloud?: Cloud }) {
   if (!cloud) return <p role="status">On.</p>;
   const { uploaded, waiting, others, problem } = cloud;
@@ -617,11 +651,7 @@ export function SyncSettings({
       ) : (
         <>
           {!config && support && (
-            <p>
-              Choose a passphrase and use the same one on each device. It
-              encrypts your notes and keys before they leave this device. Keep
-              it safe. It cannot be recovered.
-            </p>
+            <p>{passphraseHelp}</p>
           )}
           {support && support.icloud !== "unavailable" && (
             <section className="syncMethod" aria-label="iCloud">

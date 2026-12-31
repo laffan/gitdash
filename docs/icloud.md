@@ -96,7 +96,9 @@ On each device:
 
 1. Check that it is signed in to iCloud and that iCloud Drive is on.
 2. Connect GitHub with the same GitHub account.
-3. Open **Settings → Sync**, enter a passphrase of at least 12 characters and select **Turn on iCloud**. Use the same passphrase everywhere. Save it in your password manager.
+3. GitDash offers to turn on iCloud. Enter a passphrase of at least 12 characters and select **Turn on iCloud**. Use the same passphrase everywhere. Save it in your password manager.
+
+If you chose **Not now**, or GitHub was already connected, do the same in **Settings → Sync**.
 
 Start with the device that has the most in it. Wait for “Everything on this device is in iCloud” before you go to the next one.
 

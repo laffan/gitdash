@@ -43,6 +43,7 @@ import {
   ProjectButtons,
   type Section,
   Editor,
+  CloudSetup,
   SyncSettings,
   Review,
 } from "./Projects";
@@ -131,6 +132,11 @@ function App() {
   const [busy, setBusy] = useState(desktop);
   const [error, setError] = useState("");
   const [newId, setNewId] = useState<number>();
+  // The account that was just connected, until it syncs or the offer is closed.
+  const [offer, setOffer] = useState<number>();
+  useEffect(() => {
+    if (vault.config) setOffer(undefined);
+  }, [vault.config]);
   function addProject() {
     // Reserve negative, random 52-bit IDs so offline creations can coexist.
     const [high, low] = crypto.getRandomValues(new Uint32Array(2));
@@ -200,6 +206,7 @@ function App() {
       }
       setToken(key);
       setAccount(data);
+      if (action === "save" && data.id !== account.id) setOffer(data.id);
       if (action === "refresh") setRevision((r) => r + 1);
       if (key) {
         try {
@@ -587,6 +594,11 @@ function App() {
           close={() => edit(undefined)}
         />
       )}
+      {offer === account.id &&
+        !vault.config &&
+        vault.support?.icloud === "ready" && (
+          <CloudSetup vault={vault} close={() => setOffer(undefined)} />
+        )}
       {review && (
         <Review
           vault={vault}
