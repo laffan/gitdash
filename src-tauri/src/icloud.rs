@@ -20,7 +20,7 @@ mod apple;
 
 // Also named in icloud/*.plist. tests/apple.test.mjs checks that they agree.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-const CONTAINER: &str = "iCloud.com.laffan.gitdash";
+const CONTAINER: &str = "iCloud.io.natelaffan.gitdash";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]

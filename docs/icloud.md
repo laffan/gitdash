@@ -6,8 +6,8 @@ You need a Mac with Xcode, a paid [Apple Developer Program](https://developer.ap
 
 | What | Value |
 | --- | --- |
-| App ID | `com.laffan.gitdash` |
-| Container | `iCloud.com.laffan.gitdash` |
+| App ID | `io.natelaffan.gitdash` |
+| Container | `iCloud.io.natelaffan.gitdash` |
 | Service | iCloud Documents |
 
 Parts 1 and 2 are done once. Part 3 is only for the Mac.
@@ -20,14 +20,14 @@ Sign in to [Certificates, Identifiers & Profiles](https://developer.apple.com/ac
 
 1. Beside **Identifiers**, select **+**.
 2. Choose **iCloud Containers**, then **Continue**.
-3. Enter `GitDash` as the description and `iCloud.com.laffan.gitdash` as the identifier. Check the spelling. [Apple doesn't let you delete a container](https://help.apple.com/xcode/mac/current/en.lproj/devcae40ccb9.html).
+3. Enter `GitDash` as the description and `iCloud.io.natelaffan.gitdash` as the identifier. Check the spelling. [Apple doesn't let you delete a container](https://help.apple.com/xcode/mac/current/en.lproj/devcae40ccb9.html).
 4. **Continue**, then **Register**.
 
 **The App ID**
 
-1. Under **Identifiers**, filter by **App IDs** and open `com.laffan.gitdash`. Xcode may have made it already, named something like “XC com laffan gitdash”. If it isn't there, select **+**, **App IDs**, **App**, and register it with that explicit bundle ID.
+1. Under **Identifiers**, filter by **App IDs** and open `io.natelaffan.gitdash`. Xcode may have made it already, named something like “XC io natelaffan gitdash”. If it isn't there, select **+**, **App IDs**, **App**, and register it with that explicit bundle ID.
 2. Under **Capabilities**, tick **iCloud** and choose **Include CloudKit support**. GitDash doesn't use CloudKit. The other choice is for Xcode 5.
-3. Select **Edit** (or **Configure**) beside iCloud, tick `iCloud.com.laffan.gitdash`, then **Continue** and **Save**. Confirm the change.
+3. Select **Edit** (or **Configure**) beside iCloud, tick `iCloud.io.natelaffan.gitdash`, then **Continue** and **Save**. Confirm the change.
 
 Changing an App ID [invalidates its provisioning profiles](https://developer.apple.com/help/account/identifiers/enable-app-capabilities). Xcode replaces the ones it manages. Generate any you made by hand again.
 
@@ -45,7 +45,7 @@ In Xcode:
 
 1. Select the **gitdash** project, the **gitdash_iOS** target, then **Signing & Capabilities**.
 2. Tick **Automatically manage signing** and choose your team.
-3. Check that the **iCloud** section has **iCloud Documents** ticked and `iCloud.com.laffan.gitdash` ticked under **Containers**. If the container is red or missing, select the refresh button below the list.
+3. Check that the **iCloud** section has **iCloud Documents** ticked and `iCloud.io.natelaffan.gitdash` ticked under **Containers**. If the container is red or missing, select the refresh button below the list.
 4. Wait for the signing errors to clear.
 5. Connect the iPhone once by cable. On the phone, trust the Mac and turn on **Settings → Privacy & Security → Developer Mode**. In Xcode, open **Window → Devices and Simulators** to pair it. **Connect via network** lets later installs use Wi-Fi.
 
@@ -59,6 +59,8 @@ npm run deploy:ios -- --device "Name"  # one of several
 
 `npm run deploy:ipad` still works. The new version installs over the old one and keeps its data.
 
+The exception is a build from before the bundle ID changed from `com.laffan.gitdash` to `io.natelaffan.gitdash`. To iOS that is a different app. The new one installs beside it and starts empty, so keep the old one until you have moved its notes.
+
 `npm run ios:setup -- --no-icloud` takes iCloud out of the project again.
 
 ## 3. Mac
@@ -67,7 +69,7 @@ A Mac build needs a provisioning profile inside the app, and Tauri doesn't make 
 
 1. **Certificate.** In Xcode, open **Settings → Accounts**, choose your team, then **Manage Certificates**. If there is no **Apple Development** certificate, add one with **+**.
 2. **This Mac.** In **Certificates, Identifiers & Profiles → Devices**, check that this Mac is registered. If not, add it as a macOS device with the **Provisioning UDID** from **System Information → Hardware**.
-3. **Profile.** Under **Profiles**, select **+**. Under **Development**, choose **macOS App Development**. Choose the App ID `com.laffan.gitdash`, your certificate and this Mac. Name it `GitDash Mac`, then **Generate** and **Download**. ([Apple's steps](https://developer.apple.com/help/account/provisioning-profiles/create-a-development-provisioning-profile))
+3. **Profile.** Under **Profiles**, select **+**. Under **Development**, choose **macOS App Development**. Choose the App ID `io.natelaffan.gitdash`, your certificate and this Mac. Name it `GitDash Mac`, then **Generate** and **Download**. ([Apple's steps](https://developer.apple.com/help/account/provisioning-profiles/create-a-development-provisioning-profile))
 4. **Identity.** This lists the name to use below:
 
    ```sh

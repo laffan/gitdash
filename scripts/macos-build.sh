@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 PLISTBUDDY="${PLISTBUDDY:-/usr/libexec/PlistBuddy}"
-CONTAINER=iCloud.com.laffan.gitdash
+CONTAINER=iCloud.io.natelaffan.gitdash
 fail() { echo "✗ $*" >&2; exit 1; }
 [[ "$(uname -s)" == "Darwin" ]] || fail "macOS builds need a Mac."
 

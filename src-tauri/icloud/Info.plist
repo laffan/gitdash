@@ -9,7 +9,7 @@
 <dict>
 	<key>NSUbiquitousContainers</key>
 	<dict>
-		<key>iCloud.com.laffan.gitdash</key>
+		<key>iCloud.io.natelaffan.gitdash</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
 			<true/>

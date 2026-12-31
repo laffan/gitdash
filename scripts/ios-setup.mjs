@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Add iCloud and GitDash's icons to the iOS project in src-tauri/gen/apple.
+ * Add iCloud, the privacy manifest and GitDash's icons to the iOS project in
+ * src-tauri/gen/apple.
  * That project isn't committed. `npm run ios:init` makes it and then runs
  * this. `npm run ios:setup` runs it on a project that exists, any number of
  * times.
@@ -42,6 +43,12 @@ try {
   for (const file of readdirSync(icons))
     if (existsSync(join(catalog, file)))
       copyFileSync(join(icons, file), join(catalog, file));
+
+  // XcodeGen bundles whatever is in the target's folder.
+  copyFileSync(
+    join(tauri, "PrivacyInfo.xcprivacy"),
+    join(apple, app, "PrivacyInfo.xcprivacy"),
+  );
 
   const project = readdirSync(apple).find((f) => f.endsWith(".xcodeproj"));
   const team =

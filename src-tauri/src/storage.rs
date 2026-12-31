@@ -5,7 +5,7 @@ use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 pub async fn device_key(account: u64, candidate: Option<String>) -> Result<String, String> {
-    let entry = Entry::new("com.laffan.gitdash", &format!("local-{account}"))
+    let entry = Entry::new("io.natelaffan.gitdash", &format!("local-{account}"))
         .map_err(super::storage_error)?;
     match entry.get_password() {
         Ok(key) => Ok(key),

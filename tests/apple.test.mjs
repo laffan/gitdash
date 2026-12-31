@@ -16,7 +16,7 @@ test("every file names the same iCloud container", () => {
     ["src-tauri/icloud/Info.plist", 1],
     ["scripts/macos-build.sh", 1],
   ])
-    assert.deepEqual(read(path).match(/iCloud\.com\.[\w.]+/g), Array(times).fill(container), path);
+    assert.deepEqual(read(path).match(/iCloud\.io\.[\w.]+/g), Array(times).fill(container), path);
   assert.ok(read("docs/icloud.md").includes("`" + container + "`"));
 });
 
@@ -26,12 +26,17 @@ test("versions agree", () => {
   assert.match(read("src-tauri/Cargo.toml"), new RegExp(`^version = "${version}"$`, "m"));
 });
 
+test("the App Store icon has no alpha channel", () => {
+  const png = readFileSync(new URL("../src-tauri/icons/ios/AppIcon-512@2x.png", import.meta.url));
+  assert.equal(png[25], 2, "App Store Connect takes only an RGB icon, without alpha");
+});
+
 // Laid out as in Tauri 2.13's project.yml.
 const spec = `settingGroups:
   app:
     base:
       PRODUCT_NAME: GitDash
-      PRODUCT_BUNDLE_IDENTIFIER: com.laffan.gitdash
+      PRODUCT_BUNDLE_IDENTIFIER: io.natelaffan.gitdash
 targets:
   gitdash_iOS:
     sources:

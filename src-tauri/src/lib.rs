@@ -5,7 +5,7 @@ mod sync_file;
 use keyring::{Entry, Error};
 
 fn credential(name: &str) -> Result<Entry, String> {
-    Entry::new("com.laffan.gitdash", name).map_err(storage_error)
+    Entry::new("io.natelaffan.gitdash", name).map_err(storage_error)
 }
 
 fn storage_error(_: Error) -> String {
