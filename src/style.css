@@ -822,6 +822,74 @@ form.sync-settings input {
   width: 100%;
   padding: 9px;
 }
+.pathField {
+  position: relative;
+  /* Inter turns the x in 128x128.png into a multiplication sign. */
+  font-variant-ligatures: no-contextual;
+}
+.paths {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 5px) 0 auto;
+  max-height: 200px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  font-size: 12px;
+  color: var(--secondary);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 8px 26px #13182733;
+}
+.paths[role="status"] {
+  padding: 11px 12px;
+  line-height: 1.5;
+}
+.paths li {
+  padding: 6px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.paths li[aria-selected="true"] {
+  background: var(--hover);
+}
+.paths :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paths strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.paths small {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--muted);
+}
+@media (any-hover: hover) {
+  .paths li:hover {
+    background: var(--hover);
+  }
+}
+/* Let the suggestions reach past the popup when there is room to. */
+@media (min-height: 501px) {
+  .iconPopup[open]:has(.paths) {
+    overflow: visible;
+  }
+}
+.keyTest {
+  display: flex;
+  gap: 6px;
+}
+.keyTest svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
 .iconPopup .restore {
   margin: 9px auto 0;
   font-size: 12px;
@@ -1536,11 +1604,19 @@ article[data-noted="true"],
   gap: 12px;
   margin-top: 20px;
 }
-.notePreferences label {
+.notePreferences label,
+.modelPicker {
   display: grid;
   gap: 5px;
 }
-.notePreferences select {
+.modelPicker {
+  margin-top: 14px;
+}
+.modelPicker select {
+  font-weight: 400;
+}
+.notePreferences select,
+.modelPicker select {
   height: 38px;
   padding: 0 10px;
   border: 1px solid var(--line);
@@ -1656,6 +1732,9 @@ article[data-noted="true"],
     min-width: 44px;
     min-height: 42px;
     margin-right: -13px;
+  }
+  .paths li {
+    padding-block: 9px;
   }
   /* More than two never fit. */
   .notePreferences .pinnedColumns {
@@ -1858,7 +1937,8 @@ article[data-noted="true"],
   .notePreferences label {
     flex: 1;
   }
-  .notePreferences select {
+  .notePreferences select,
+  .modelPicker select {
     height: 44px;
   }
 

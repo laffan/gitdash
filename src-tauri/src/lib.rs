@@ -72,6 +72,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             luna::has_openai_key,
             luna::save_openai_key,
+            luna::test_openai_key,
+            luna::list_models,
             luna::copy_key,
             luna::select_icon,
             load_token,

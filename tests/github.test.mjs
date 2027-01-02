@@ -6,6 +6,7 @@ import {
   matches,
   reorder,
   request,
+  testToken,
 } from "../src/github.ts";
 
 test("loads every page and deduplicates repositories", async (t) => {
@@ -138,4 +139,53 @@ test("an empty repository has an empty file listing", async (t) => {
     new AbortController().signal,
   );
   assert.deepEqual(result.tree, []);
+});
+
+function github(t, answers) {
+  const paths = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname } = new URL(url);
+    paths.push(pathname);
+    const answer = answers[pathname];
+    if (answer instanceof Error) throw answer;
+    return typeof answer === "number"
+      ? new Response(null, { status: answer })
+      : Response.json(answer);
+  });
+  return paths;
+}
+test("testing a token reads a private repository when there is one", async (t) => {
+  const paths = github(t, {
+    "/user": { login: "example" },
+    "/user/repos": [
+      { full_name: "example/open", private: false },
+      { full_name: "example/secret", private: true },
+    ],
+    "/repos/example/secret/commits": [],
+  });
+  assert.equal(await testToken("t"), "example");
+  assert.equal(paths.at(-1), "/repos/example/secret/commits");
+});
+test("testing a token says what is missing", async (t) => {
+  const repos = [{ full_name: "example/secret", private: true }];
+  const user = { login: "example" };
+  for (const [answers, message] of [
+    [{ "/user": 401 }, /^GitHub rejected this token/],
+    [{ "/user": new TypeError("Load failed") }, /^Could not reach GitHub/],
+    [
+      { "/user": user, "/user/repos": [] },
+      /^Signed in as example\. This token has no access to any repositories/,
+    ],
+    [
+      {
+        "/user": user,
+        "/user/repos": repos,
+        "/repos/example/secret/commits": 403,
+      },
+      /^Signed in as example\. Check repository access and Contents/,
+    ],
+  ]) {
+    github(t, answers);
+    await assert.rejects(testToken("t"), { message });
+  }
 });

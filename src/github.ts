@@ -94,6 +94,32 @@ export async function getAccount(
   }
   return { login, id, repos: [...repos.values()] };
 }
+// Make the requests the dashboard depends on. A token can be valid and still
+// lack repositories or permissions. Resolves to the account it belongs to.
+export async function testToken(token: string) {
+  let login = "";
+  try {
+    login = (await request<{ login: string }>(token, "/user")).login;
+    const repos = await request<Repo[]>(
+      token,
+      "/user/repos?sort=pushed&per_page=100",
+    );
+    // Public repositories can be read without permission. Prefer a private one.
+    const repo = repos.find((repo) => repo.private) ?? repos[0];
+    if (!repo) throw Error("This token has no access to any repositories.");
+    await request(token, "/repos/" + repo.full_name + "/commits?per_page=1");
+    return login;
+  } catch (err) {
+    // Browsers report a failed connection as a TypeError.
+    if (
+      err instanceof TypeError ||
+      (err instanceof DOMException && err.name === "TimeoutError")
+    )
+      throw Error("Could not reach GitHub. Check your connection.");
+    const reason = err instanceof Error ? err.message : String(err);
+    throw Error(login ? "Signed in as " + login + ". " + reason : reason);
+  }
+}
 export function reorder(ids: number[], from: number, to: number) {
   const next = [...ids];
   const index = ids.indexOf(from),

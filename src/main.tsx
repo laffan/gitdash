@@ -7,8 +7,8 @@ import {
   Archive,
   Settings,
   Cloud,
-  Moon,
   Palette,
+  Sparkles,
   GitBranch,
   ListFilter,
   RefreshCw,
@@ -29,6 +29,7 @@ import {
   reconcileAccount,
   matches,
   reorder,
+  testToken,
   type PageProgress,
   type Account,
 } from "./github";
@@ -36,6 +37,7 @@ import { ActiveButton, Card, Link, PinButton, RepoIcon, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
 import { LunaSettings } from "./Luna";
+import { useKeyTest } from "./KeyTest";
 import {
   InlineNotes,
   ProjectCard,
@@ -96,7 +98,7 @@ function Loading({ pages }: { pages?: PageProgress }) {
 const tabs = [
   ["GitHub", GitBranch],
   ["Appearance", Palette],
-  ["Luna", Moon],
+  ["AI", Sparkles],
   ["Sync", Cloud],
 ] as const;
 type SettingsTab = (typeof tabs)[number][0];
@@ -155,6 +157,12 @@ function App() {
   const search = useRef<HTMLInputElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const test = useKeyTest(
+    input,
+    !!token,
+    "token",
+    async (typed) => "for " + (await testToken(typed ?? token)),
+  );
 
   async function connect(
     action: "startup" | "save" | "refresh" | "disconnect",
@@ -709,6 +717,7 @@ function App() {
                 e.preventDefault();
                 if (input.current!.value.trim()) void connect("save");
               }}
+              onReset={test.clear}
             >
               <h2>GitHub</h2>
               <p>
@@ -729,6 +738,7 @@ function App() {
                   ref={input}
                   required
                   disabled={!desktop || busy}
+                  onChange={test.clear}
                 />
               </label>
               <p>
@@ -737,17 +747,29 @@ function App() {
                 credential store.
               </p>
               {error && <p role="alert">{error}</p>}
+              {test.result}
               <div className="actions">
                 {desktop && (token || error) && (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || test.running}
                     onClick={() => connect("disconnect")}
                   >
                     Disconnect
                   </button>
                 )}
-                <button className="primary" disabled={!desktop || busy}>
+                <button
+                  type="button"
+                  title="Check the token and its permissions with GitHub"
+                  disabled={!desktop || busy || test.running}
+                  onClick={test.run}
+                >
+                  {test.running ? "Testing…" : "Test token"}
+                </button>
+                <button
+                  className="primary"
+                  disabled={!desktop || busy || test.running}
+                >
                   {busy ? "Connecting…" : "Save and connect"}
                 </button>
               </div>
@@ -767,7 +789,11 @@ function App() {
             aria-labelledby="tab-2"
             hidden={tab !== tabs[2][0]}
           >
-            <LunaSettings enabled={luna} change={setLuna} />
+            <LunaSettings
+              enabled={luna}
+              change={setLuna}
+              visible={tab === "AI"}
+            />
           </div>
           <div
             role="tabpanel"

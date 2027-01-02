@@ -1,8 +1,18 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Check, Copy, Moon, X, RotateCcw } from "lucide-react";
+import { Check, Copy, Sparkles, X, RotateCcw } from "lucide-react";
 import { request, type Repo } from "./github";
-import { iconPath, candidates, validSha, validMime, type Asset } from "./icons";
+import {
+  iconPath,
+  imagePaths,
+  candidates,
+  validSha,
+  validMime,
+  type Asset,
+} from "./icons";
+import { useKeyTest } from "./KeyTest";
+import { modelChoices, savedModel, type Model } from "./models";
+import { PathInput, type ImageFiles } from "./PathInput";
 import { savedIcon, saveIcon, type SavedIcon } from "./cache";
 
 export function CopyKey({ value, label }: { value?: string; label: string }) {
@@ -37,20 +47,45 @@ export function CopyKey({ value, label }: { value?: string; label: string }) {
 export function LunaSettings({
   enabled,
   change,
+  visible,
 }: {
   enabled: boolean;
   change: (enabled: boolean) => void;
+  visible: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [message, set] = useState("");
   const [busy, wait] = useState(false);
+  const [model, choose] = useState(savedModel);
+  // Undefined until they are listed and null when they can't be.
+  const [models, setModels] = useState<Model[] | null>();
+  const [saves, count] = useState(0);
+  useEffect(() => {
+    if (!enabled || !visible) return;
+    let current = true;
+    invoke<Model[]>("list_models")
+      .catch(() => null)
+      .then((found) => {
+        if (current) setModels(found);
+      });
+    return () => {
+      current = false;
+    };
+  }, [enabled, visible, saves]);
+  const test = useKeyTest(input, enabled, "key", async (key) => {
+    set("");
+    await invoke("test_openai_key", { key, model });
+    return "with " + model;
+  });
   async function save(key: string | null) {
     wait(true);
+    test.clear();
     try {
       await invoke("save_openai_key", { key });
       change(!!key);
+      count((n) => n + 1);
       input.current!.value = "";
-      set(key ? "Key saved. Luna is enabled." : "Key removed.");
+      set(key ? "Key saved. AI is enabled." : "Key removed.");
     } catch {
       set("Could not update the system credential store.");
     } finally {
@@ -65,9 +100,10 @@ export function LunaSettings({
         const value = input.current!.value.trim();
         if (value) void save(value);
       }}
+      onReset={test.clear}
     >
       <h2>
-        <Moon size={17} /> Luna
+        <Sparkles size={17} /> AI
       </h2>
       <p>
         Find app icons for pinned and active repositories. OpenAI receives generic
@@ -85,16 +121,57 @@ export function LunaSettings({
         required
         ref={input}
         disabled={!isTauri() || busy}
+        onChange={test.clear}
         placeholder={enabled ? "Saved · enter a replacement" : "sk-…"}
       />
+      <label className="modelPicker">
+        Model
+        <select
+          value={model}
+          disabled={!enabled || busy || test.running}
+          onChange={(e) => {
+            localStorage.setItem("ai-model", e.target.value);
+            choose(e.target.value);
+            test.clear();
+          }}
+        >
+          {modelChoices(models ?? undefined, model).map(({ id, note }) => (
+            <option key={id} value={id}>
+              {id + (note && " (" + note + ")")}
+            </option>
+          ))}
+        </select>
+      </label>
+      {enabled && models === null && (
+        <p>
+          Couldn’t list OpenAI’s models. A restricted key needs permission to
+          read them.
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
+      {test.result}
       <div className="actions">
         {enabled && (
-          <button type="button" disabled={busy} onClick={() => save(null)}>
+          <button
+            type="button"
+            disabled={busy || test.running}
+            onClick={() => save(null)}
+          >
             Remove key
           </button>
         )}
-        <button className="primary" disabled={!isTauri() || busy}>
+        <button
+          type="button"
+          title="Send OpenAI a tiny request with this key"
+          disabled={!isTauri() || busy || test.running}
+          onClick={test.run}
+        >
+          {test.running ? "Testing…" : "Test key"}
+        </button>
+        <button
+          className="primary"
+          disabled={!isTauri() || busy || test.running}
+        >
           Save key
         </button>
       </div>
@@ -123,7 +200,7 @@ async function find(repo: Repo, token: string, account: number) {
     /* Ignore malformed cache entries. */
   }
   if (!chosen) {
-    chosen = await suggest(repo, token, base);
+    chosen = await suggest(repo, token);
     try {
       localStorage.setItem(
         key,
@@ -165,22 +242,26 @@ function lookup(repo: Repo, token: string, account: number) {
   return task;
 }
 
+// Every file on the default branch. Huge repositories come back truncated.
+function getTree(repo: Repo, token: string, signal: AbortSignal) {
+  const ref = encodeURIComponent(repo.default_branch || "HEAD");
+  return request<{ tree: Asset[]; truncated?: boolean }>(
+    token,
+    "/repos/" + repo.full_name + "/git/trees/" + ref + "?recursive=1",
+    signal,
+  );
+}
 async function suggest(
   repo: Repo,
   token: string,
-  base: string,
   instruction?: string,
 ) {
-  const ref = encodeURIComponent(repo.default_branch || "HEAD");
-  const { tree } = await request<{ tree: Asset[] }>(
-    token,
-    base + "trees/" + ref + "?recursive=1",
-    AbortSignal.timeout(10000),
-  );
+  const { tree } = await getTree(repo, token, AbortSignal.timeout(10000));
   const assets = candidates(tree, repo.name, instruction);
   const index = assets.length
     ? await invoke<number | null>("select_icon", {
         instruction,
+        model: savedModel(),
         candidates: assets.map((a) => a.hint),
       })
     : null;
@@ -224,7 +305,7 @@ function preference(key: string): Preference {
 }
 
 // A manual choice needs its exact image. Otherwise keep showing the last
-// automatic one while Luna checks for a replacement.
+// automatic one while AI checks for a replacement.
 function current(id: number, { choice }: Preference, enabled: boolean) {
   const saved = savedIcon(id);
   return (choice ? saved?.sha === choice.sha : enabled) ? saved : undefined;
@@ -255,6 +336,24 @@ export function Icon({
     enabled ? "instructions" : "path",
   );
   const [input, setInput] = useState("");
+  const [opened, setOpened] = useState(false);
+  const [files, setFiles] = useState<ImageFiles | null>();
+  const listing = opened && mode === "path" && !!token;
+  useEffect(() => {
+    if (!listing) return;
+    const controller = new AbortController();
+    // Keep an earlier list while checking for new files.
+    setFiles((files) => files ?? undefined);
+    getTree(repo, token, controller.signal)
+      .then(({ tree, truncated }) => {
+        if (!controller.signal.aborted)
+          setFiles({ paths: imagePaths(tree, repo.name), partial: !!truncated });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFiles((files) => files ?? null);
+      });
+    return () => controller.abort();
+  }, [listing, repo, token]);
   const popup = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const generation = useRef(0);
@@ -290,6 +389,7 @@ export function Icon({
     const dialog = popup.current!,
       rect = trigger.current!.getBoundingClientRect();
     dialog.showModal();
+    setOpened(true);
     // Variables, so that the stylesheet can centre it on a phone instead.
     dialog.style.setProperty(
       "--left",
@@ -336,7 +436,7 @@ export function Icon({
           throw Error("Choose a non-empty image file.");
         choice = { mime: path.mime, sha: file.sha };
       } else {
-        choice = await suggest(repo, token, base + "/git/", text);
+        choice = await suggest(repo, token, text);
         if (!choice)
           throw Error(
             "No matching icon. Try another description or an exact path.",
@@ -387,6 +487,7 @@ export function Icon({
         className="iconPopup"
         aria-label="Repository icon"
         onClose={() => {
+          setOpened(false);
           if (busy) generation.current++;
         }}
         onClick={(e) => {
@@ -424,33 +525,34 @@ export function Icon({
                       fail("");
                     }}
                   >
-                    {value === "path" ? "File path" : "Ask Luna"}
+                    {value === "path" ? "File path" : "Ask AI"}
                   </button>
                 ))}
               </div>
-              <input
-                required
-                aria-label={
-                  mode === "path"
-                    ? "Repository image path"
-                    : "Icon instructions"
-                }
-                maxLength={mode === "path" ? 1024 : 300}
-                disabled={busy || (!enabled && mode === "instructions")}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  mode === "path"
-                    ? "assets/logo.png"
-                    : "Try the dark iOS app icon"
-                }
-              />
+              {mode === "path" ? (
+                <PathInput
+                  files={files}
+                  disabled={busy}
+                  value={input}
+                  onChange={setInput}
+                />
+              ) : (
+                <input
+                  required
+                  aria-label="Icon instructions"
+                  maxLength={300}
+                  disabled={busy || !enabled}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Try the dark iOS app icon"
+                />
+              )}
               <p>
                 {mode === "path"
-                  ? "Use a path from the repository root. Only GitHub receives this path."
+                  ? "Type to search the repository’s images. Only GitHub receives this path."
                   : enabled
                     ? "Your instructions will be sent to OpenAI. Leave out secrets."
-                    : "Add an OpenAI key in Settings to use Luna."}
+                    : "Add an OpenAI key in Settings to use this."}
               </p>
               {error && <p role="alert">{error}</p>}
               <button className="primary" disabled={busy || !input.trim()}>
@@ -458,11 +560,11 @@ export function Icon({
                   ? "Checking…"
                   : mode === "path"
                     ? "Use image"
-                    : "Try with Luna"}
+                    : "Find icon"}
               </button>
             </form>
           ) : (
-            <p>Connect GitHub to choose a repository image or ask Luna.</p>
+            <p>Connect GitHub to choose a repository image or ask AI.</p>
           )}
           {(enabled || pref.choice) && (
             <button

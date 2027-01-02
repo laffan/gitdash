@@ -10,6 +10,68 @@ const formats: Record<string, string> = {
 const hints =
   /appicon|app-icon|app_icon|apple-touch-icon|android-chrome|favicon|ic_launcher|launcher|icon|logo|brand|tauri|public|assets|images|resources|static|android|ios|macos|desktop|light|dark|mono|maskable|adaptive|round|web|[0-9]{2,4}x[0-9]{2,4}|[0-9]{2,4}px/gi;
 
+// How likely an image is to be the application's icon. Takes lowercase paths.
+function likelihood(path: string, branded: boolean) {
+  const name = path.split("/").pop()!;
+  let score = branded ? 25 : 0;
+  if (/(app[-_]?icon|ic_launcher|apple-touch-icon)/.test(path)) score += 40;
+  if (/src-tauri\/icons\//.test(path)) score += 35;
+  if (/^(icon|logo|favicon)\./.test(name)) score += 28;
+  if (/(128x128|256x256|192x192)/.test(name)) score += 20;
+  if (name.endsWith(".png")) score += 5;
+  if (/(toolbar|actions|buttons|lucide|maskable|monochrome)/.test(path))
+    score -= 30;
+  return score;
+}
+function isImage(file: Asset) {
+  return (
+    file.type === "blob" &&
+    file.size > 0 &&
+    Object.hasOwn(formats, file.path.toLowerCase().split(".").pop()!) &&
+    validSha(file.sha)
+  );
+}
+const dependencies =
+  /(^|\/)(node_modules|vendor|third_party|tests?|examples?|fixtures|target|\.yarn)\//;
+
+// Every image in a repository, for suggestions on this device. Likely icons
+// come first and those of dependencies last.
+export function imagePaths(tree: Asset[], repoName: string) {
+  const brand = repoName.toLowerCase();
+  return tree
+    .filter(isImage)
+    .map(({ path }) => {
+      const lower = path.toLowerCase();
+      const branded = lower.split("/").pop()!.includes(brand);
+      const score =
+        likelihood(lower, branded) - (dependencies.test(lower) ? 200 : 0);
+      return { path, score };
+    })
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .map(({ path }) => path);
+}
+// Paths with every word of the search, file name matches first.
+export function matchPaths(paths: string[], search: string, limit = 50) {
+  const text = search.trim().replace(/^(?:\.\/|\/)/, "").toLowerCase();
+  const words = text.split(/\s+/);
+  const ranks: string[][] = [[], [], [], []];
+  for (const path of paths) {
+    const lower = path.toLowerCase();
+    if (!words.every((word) => lower.includes(word))) continue;
+    const name = lower.split("/").pop()!;
+    const rank =
+      lower === text
+        ? 0
+        : name.startsWith(words[0])
+          ? 1
+          : name.includes(words[0])
+            ? 2
+            : 3;
+    ranks[rank].push(path);
+  }
+  return ranks.flat().slice(0, limit);
+}
+
 export function candidates(tree: Asset[], repoName: string, instruction = "") {
   const list = [];
   const terms = [
@@ -32,19 +94,7 @@ export function candidates(tree: Asset[], repoName: string, instruction = "") {
     const path = file.path.toLowerCase();
     const name = path.split("/").pop()!;
     const ext = name.split(".").pop()!;
-    if (
-      file.type !== "blob" ||
-      file.size <= 0 ||
-      !Object.hasOwn(formats, ext) ||
-      !validSha(file.sha)
-    )
-      continue;
-    if (
-      /(^|\/)(node_modules|vendor|third_party|tests?|examples?|fixtures|target|\.yarn)\//.test(
-        path,
-      )
-    )
-      continue;
+    if (!isImage(file) || dependencies.test(path)) continue;
     const branded = name.includes(repoName.toLowerCase());
     const matches = terms.filter((term) => path.includes(term));
     if (
@@ -53,15 +103,7 @@ export function candidates(tree: Asset[], repoName: string, instruction = "") {
       !/(icon|launcher|logo|brand|android-chrome)/.test(path)
     )
       continue;
-    let score = branded ? 25 : 0;
-    score += matches.length * 30;
-    if (/(app[-_]?icon|ic_launcher|apple-touch-icon)/.test(path)) score += 40;
-    if (/src-tauri\/icons\//.test(path)) score += 35;
-    if (/^(icon|logo|favicon)\./.test(name)) score += 28;
-    if (/(128x128|256x256|192x192)/.test(name)) score += 20;
-    if (ext === "png") score += 5;
-    if (/(toolbar|actions|buttons|lucide|maskable|monochrome)/.test(path))
-      score -= 30;
+    const score = likelihood(path, branded) + matches.length * 30;
     // Include matching words supplied by the user, never an entire repository path.
     const hint = [
       ...(branded ? ["product-name"] : []),

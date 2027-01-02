@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { iconPath, candidates, validMime, validSha } from "../src/icons.ts";
+import {
+  iconPath,
+  imagePaths,
+  matchPaths,
+  candidates,
+  validMime,
+  validSha,
+} from "../src/icons.ts";
 
 function image(path, overrides = {}) {
   return { type: "blob", path, size: 8192, sha: "e".repeat(40), ...overrides };
@@ -72,4 +79,45 @@ test("instructions bring otherwise unrecognized images into consideration withou
 test("Luna includes large icon files", () => {
   const icon = image("appicon.png", { size: 8 * 1024 * 1024 });
   assert.equal(candidates([icon], "demo")[0].sha, icon.sha);
+});
+
+test("path suggestions list every image, likely icons first and dependencies last", () => {
+  const paths = imagePaths(
+    [
+      image("node_modules/kit/icon.png"),
+      image("docs/screenshot.png"),
+      image("src/main.ts"),
+      image("src-tauri/icons/128x128.png"),
+      image("docs", { type: "tree" }),
+      image("empty.png", { size: 0 }),
+      image("Logo.SVG"),
+    ],
+    "demo",
+  );
+  assert.deepEqual(paths, [
+    "src-tauri/icons/128x128.png",
+    "Logo.SVG",
+    "docs/screenshot.png",
+    "node_modules/kit/icon.png",
+  ]);
+});
+test("path search needs every word and prefers file names", () => {
+  const paths = [
+    "logo/old/photo.png",
+    "brand/my-logo.png",
+    "brand/Logo.svg",
+    "logo.png",
+  ];
+  assert.deepEqual(matchPaths(paths, ""), paths);
+  assert.deepEqual(matchPaths(paths, "logo"), [
+    "brand/Logo.svg",
+    "logo.png",
+    "brand/my-logo.png",
+    "logo/old/photo.png",
+  ]);
+  assert.deepEqual(matchPaths(paths, "svg brand"), ["brand/Logo.svg"]);
+  // A complete path comes first, also when written from the root.
+  assert.equal(matchPaths(paths, "./LOGO.png")[0], "logo.png");
+  assert.deepEqual(matchPaths(paths, "missing"), []);
+  assert.equal(matchPaths(paths, "", 2).length, 2);
 });
