@@ -103,6 +103,33 @@ export function ActiveButton({ repo, active, toggle }: LevelProps) {
     </button>
   );
 }
+/** The repository's app icon, or a symbol when there is none. */
+export function RepoIcon({
+  repo,
+  account,
+  token,
+  luna,
+  size,
+}: {
+  repo: Repo;
+  account: number;
+  token: string;
+  luna: boolean;
+  size: number;
+}) {
+  const Symbol = [Orbit, Gem, Layers, Box, Triangle, Hexagon][repo.id % 6];
+  return (
+    <Icon
+      key={account + "-" + luna}
+      enabled={luna}
+      account={account}
+      token={token}
+      repo={repo}
+    >
+      <Symbol size={size} />
+    </Icon>
+  );
+}
 type Props = {
   noted: boolean;
   notes: ReactNode;
@@ -135,7 +162,6 @@ export function Card({
   const [error, setError] = useState("");
 
   const { id, name, full_name } = repo;
-  const Symbol = [Orbit, Gem, Layers, Box, Triangle, Hexagon][id % 6];
   useEffect(() => {
     setError("");
 
@@ -163,15 +189,13 @@ export function Card({
   return (
     <article data-noted={noted}>
       <div className="repoHeading">
-        <Icon
-          key={account + "-" + luna}
-          enabled={luna}
+        <RepoIcon
+          repo={repo}
           account={account}
           token={token}
-          repo={repo}
-        >
-          <Symbol size={31} />
-        </Icon>
+          luna={luna}
+          size={31}
+        />
         <div className="cardhead">
           <Link repo={repo} title={full_name}>
             {name}

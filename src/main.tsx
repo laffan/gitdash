@@ -32,7 +32,7 @@ import {
   type PageProgress,
   type Account,
 } from "./github";
-import { ActiveButton, Card, Link, PinButton, age } from "./Card";
+import { ActiveButton, Card, Link, PinButton, RepoIcon, age } from "./Card";
 import { demo } from "./demo";
 import { useVault } from "./useVault";
 import { LunaSettings } from "./Luna";
@@ -321,7 +321,17 @@ function App() {
               data-noted={!!vault.note(repo.id).trim()}
             >
               <div className="name">
-                <BookMarked size={17} />
+                {current === "active" ? (
+                  <RepoIcon
+                    repo={repo}
+                    account={account.id}
+                    token={token}
+                    luna={luna}
+                    size={16}
+                  />
+                ) : (
+                  <BookMarked size={17} />
+                )}
                 <Link repo={repo} title={repo.description ?? repo.full_name}>
                   <span>{repo.full_name.split("/")[0]} / </span>
                   {repo.name}

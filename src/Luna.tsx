@@ -70,8 +70,8 @@ export function LunaSettings({
         <Moon size={17} /> Luna
       </h2>
       <p>
-        Find app icons for pinned repositories. OpenAI receives generic image
-        hints and sizes, including for private repositories. API charges may
+        Find app icons for pinned and active repositories. OpenAI receives generic
+        image hints and sizes, including for private repositories. API charges may
         apply.
       </p>
       <div className="keyheading">

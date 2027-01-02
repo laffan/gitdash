@@ -414,11 +414,11 @@ footer a:last-child {
   gap: 11px;
   padding-right: 15px;
 }
-.name span {
+.name a span {
   color: var(--muted);
   font-weight: 400;
 }
-.row button:not(.active) {
+.row > button:not(.active) {
   color: #949bad;
 }
 i {
@@ -509,7 +509,7 @@ p {
     padding-top: 22px;
   }
 }
-.row button {
+.row > button {
   justify-self: center;
 }
 .attention {
@@ -773,7 +773,26 @@ form.sync-settings input {
 .iconTrigger .appicon {
   margin: 0;
 }
+/* Centred where other rows have a smaller icon, so that the names line up. */
+.row .iconTrigger {
+  position: relative;
+  flex: none;
+  margin: 0 -5px;
+  padding: 0;
+  border-radius: 8px;
+}
+.row .iconTrigger::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.row .iconTrigger :is(.mark, .appicon) {
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+}
 .iconPopup {
+  font-weight: 400;
   left: var(--left);
   top: var(--top);
   margin: 0;
@@ -1585,7 +1604,7 @@ article[data-noted="true"],
     min-width: 44px;
     min-height: 44px;
   }
-  .row:not(.columns) button,
+  .row:not(.columns) > button,
   .cardhead > button,
   .archiveRow button:not(.archiveSummary) {
     min-width: 40px;
@@ -1707,7 +1726,7 @@ article[data-noted="true"],
     align-self: end;
   }
   .row .name > svg:first-child,
-  .row .name span,
+  .row .name a span,
   .row.columns > :nth-child(4) {
     display: none;
   }
@@ -1736,6 +1755,27 @@ article[data-noted="true"],
   }
   .row:not(.columns) > button {
     grid-row: 1 / 3;
+  }
+  /* App icons go beside both lines. Keep the names in the list lined up. */
+  .table:has(.iconTrigger) .row:not(.columns) {
+    position: relative;
+    padding-left: 52px;
+  }
+  .row .iconTrigger,
+  .table:has(.iconTrigger) .name > svg:first-child {
+    display: grid;
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    translate: 0 -50%;
+    margin: 0;
+  }
+  .table:has(.iconTrigger) .name > svg:first-child {
+    left: 17px;
+  }
+  .row .iconTrigger :is(.mark, .appicon) {
+    width: 32px;
+    height: 32px;
   }
   .row.columns {
     font-size: 11px;

@@ -42,13 +42,13 @@ The first successful refresh fills an encrypted repository cache. On subsequent 
 
 ## Luna icons
 
-In **Settings → Luna**, save an OpenAI API key to enable icon discovery for existing and new pins. The key stays in the system credential store, outside the sync file. OpenAI usage is billed to that key. Removing the key disables automatic lookup. Manually chosen images remain available.
+In **Settings → Luna**, save an OpenAI API key to enable icon discovery for pinned and active repositories. The key stays in the system credential store, outside the sync file. OpenAI usage is billed to that key. Removing the key disables automatic lookup. Manually chosen images remain available.
 
 GitDash scans the GitHub file tree locally. For a repository with suitable images, Luna sends up to 24 generic hints such as `tauri icon 128x128 png` to OpenAI’s `gpt-4.1-mini`. This also applies to private repositories. Automatic prompts exclude raw paths, repository names, source code, images, notes and project keys. The model can select a candidate by number. GitDash fetches the image from GitHub and falls back to its built-in symbols if discovery fails. Automatic selections are checked again after seven days.
 
 Downloaded icons are encrypted and saved on this device. They appear immediately when GitDash opens and are downloaded again only when the selected image changes.
 
-Click a pinned repository’s icon to change it.
+Click the icon of a pinned or active repository to change it.
 
 - **Ask Luna** sends your instructions to OpenAI along with image hints. Try “Use the dark iOS app icon.” Avoid including secrets.
 - **File path** uses the exact path from the default branch, such as `src-tauri/icons/128x128.png`. Only GitHub receives the path. This works without an OpenAI key. Supported files are PNG, SVG, ICO, JPEG and WebP.
