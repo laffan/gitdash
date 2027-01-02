@@ -38,7 +38,7 @@ The first successful refresh fills an encrypted repository cache. On subsequent 
 - Drag a card by its dotted handle to open a space at the drop position, or choose **Reorder** and use the arrow buttons.
 - Use the refresh button to reload repositories, commits and releases.
 - Use the notebook icon on a repository row to edit **Notes**. Existing bug fixes and revision notes appear together in one text box.
-- Use the key icon to manage **API keys** separately. The copy button above each populated field works while the value stays masked. Unpinning keeps notes and keys.
+- Use the key icon to manage **API keys** separately. The small number beside it is how many are saved. The copy button above each populated field works while the value stays masked. Unpinning keeps notes and keys.
 
 ## Luna icons
 

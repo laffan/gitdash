@@ -102,16 +102,20 @@ export function ProjectButtons({
   repo: Repo;
   open: (section: Section) => void;
 }) {
+  const keys = project?.keys.length ?? 0;
   return (
     <>
       <button
         disabled={disabled}
         title="API keys"
-        aria-label={"API keys for " + repo.full_name}
-        className={project?.keys.length ? "active" : ""}
+        aria-label={
+          "API keys for " + repo.full_name + (keys ? ", " + keys + " saved" : "")
+        }
+        className={"keys" + (keys ? " active" : "")}
         onClick={() => open("keys")}
       >
         <KeyRound size={17} />
+        {keys > 0 && <span className="keyCount">{keys}</span>}
       </button>
       {showNotes && (
         <button

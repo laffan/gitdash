@@ -623,6 +623,19 @@ p {
 .cardhead > button:not(.active):not(:hover) {
   color: var(--muted);
 }
+.keys {
+  position: relative;
+}
+/* Placed from the middle, where the icon is at every button size. */
+.keyCount {
+  position: absolute;
+  left: calc(50% + 6px);
+  top: calc(50% + 4px);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .keyheading,
 .keyheading > div {
   display: flex;
