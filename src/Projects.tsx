@@ -1,20 +1,24 @@
 import { copyText } from "./clipboard";
-import { useRef, useState, useEffect, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, useEffect, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Markdown } from "./Markdown";
 import type { EditorView } from "@codemirror/view";
+import { isolateHistory } from "@codemirror/commands";
 import { CopyKey } from "./Luna";
 import {
   Rocket,
   KeyRound,
   NotebookPen,
   Maximize2,
+  Check,
   Cloud as CloudIcon,
   CornerDownLeft,
   Eye,
   EyeOff,
   FolderOpen,
   Plus,
+  Scissors,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import type { Cloud, Vault } from "./useVault";
@@ -256,31 +260,75 @@ export function InlineNotes({
   repo: NoteTarget;
   expand: () => void;
 }) {
+  const editor = useRef<EditorView | null>(null);
   const note = useNote(vault, repo.id);
   return (
     <div className="inlineNotes">
       <Markdown
+        editor={editor}
         label={"Notes for " + repo.full_name}
         disabled={!vault.ready}
         {...note}
       />
-      <button
-        type="button"
-        title="Expand notes"
-        aria-label={"Expand notes for " + repo.full_name}
-        onClick={expand}
-      >
-        <Maximize2 size={15} />
-      </button>
+      <div className="noteActions">
+        <CopyNotes
+          mini={repo.full_name}
+          value={note.value}
+          // Leave the note unfocused, or the keyboard would open on a phone.
+          cut={() => archiveNote(vault, repo, note.value, editor)}
+        />
+        <button
+          type="button"
+          title="Expand notes"
+          aria-label={"Expand notes for " + repo.full_name}
+          onClick={expand}
+        >
+          <Maximize2 size={15} />
+        </button>
+      </div>
     </div>
   );
+}
+/** Archive a note that was just copied, then clear it in its editor. */
+async function archiveNote(
+  vault: Vault,
+  repo: NoteTarget,
+  text: string,
+  editor: RefObject<EditorView | null>,
+) {
+  const entry = {
+    id: crypto.randomUUID(),
+    project: repo.full_name,
+    text,
+    usedAt: Date.now(),
+  };
+  if (!(await vault.editArchive((items) => [entry, ...items]))) return false;
+  const view = editor.current;
+  // Never clear edits made while the clipboard request was pending.
+  if (
+    view &&
+    vault.note(repo.id) === text &&
+    view.state.doc.toString() === text
+  ) {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length },
+      userEvent: "delete.cut",
+      // Undo brings back the whole note, even right after typing.
+      annotations: isolateHistory.of("full"),
+    });
+    void vault.flushNote(repo.id);
+  }
+  return true;
 }
 function CopyNotes({
   value,
   cut,
+  mini,
 }: {
   value: string;
   cut?: () => Promise<boolean>;
+  /** Show an icon in place of the label. Names the note for screen readers. */
+  mini?: string;
 }) {
   const action = cut ? "Use" : "Copy";
   const [label, setLabel] = useState(action);
@@ -293,9 +341,16 @@ function CopyNotes({
     <button
       type="button"
       aria-live="polite"
-      className={cut ? "primary" : undefined}
+      aria-label={
+        mini && (label === action ? action + " notes for " + mini : label)
+      }
+      className={cut && !mini ? "primary" : undefined}
       title={
-        cut ? "Archive and cut notes to clipboard" : "Copy notes to clipboard"
+        mini && label.endsWith("failed")
+          ? label
+          : cut
+            ? (mini ? "Use: archive" : "Archive") + " and cut notes to clipboard"
+            : "Copy notes to clipboard"
       }
       disabled={!value || label === "Copying…"}
       onClick={async () => {
@@ -308,7 +363,15 @@ function CopyNotes({
         }
       }}
     >
-      {label}
+      {!mini ? (
+        label
+      ) : label === "Copied" ? (
+        <Check size={15} />
+      ) : label.endsWith("failed") ? (
+        <TriangleAlert size={15} />
+      ) : (
+        <Scissors size={15} />
+      )}
     </button>
   );
 }
@@ -367,7 +430,7 @@ export function Editor({
                 onClick={() => {
                   const view = editor.current;
                   if (view) {
-                    view.dispatch(view.state.replaceSelection("\n"), {
+                    view.dispatch(view.state.replaceSelection("\n- "), {
                       scrollIntoView: true,
                     });
                     view.focus();
@@ -461,38 +524,20 @@ export function Editor({
           {section === "notes" ? (
             <>
               <CopyNotes value={note.value} />
-              <button type="button" onClick={close}>
+              <button type="button" className="right" onClick={close}>
                 Done
               </button>
               <CopyNotes
                 value={note.value}
                 cut={async () => {
-                  const entry = {
-                    id: crypto.randomUUID(),
-                    project: repo.full_name,
-                    text: note.value,
-                    usedAt: Date.now(),
-                  };
-                  const saved = await vault.editArchive((items) => [
-                    entry,
-                    ...items,
-                  ]);
-                  if (!saved) return false;
-                  const view = editor.current;
-                  // Never clear edits made while the clipboard request was pending.
-                  if (
-                    !view ||
-                    vault.note(repo.id) !== note.value ||
-                    view.state.doc.toString() !== note.value
-                  )
-                    return true;
-                  view.dispatch({
-                    changes: { from: 0, to: view.state.doc.length },
-                    userEvent: "delete.cut",
-                  });
-                  void vault.flushNote(repo.id);
-                  view.focus();
-                  return true;
+                  const done = await archiveNote(
+                    vault,
+                    repo,
+                    note.value,
+                    editor,
+                  );
+                  if (done) editor.current?.focus();
+                  return done;
                 }}
               />
             </>

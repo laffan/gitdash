@@ -201,6 +201,15 @@ form input:focus {
   outline: 0;
   color: var(--text);
 }
+/* The button beside it does this on every platform. */
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.search button {
+  padding: 5px;
+  margin-right: -5px;
+  color: var(--muted);
+}
 input::placeholder {
   color: #8990a1;
 }
@@ -466,6 +475,17 @@ p {
     transform: rotate(360deg);
   }
 }
+/* The most columns is a setting. Narrower windows show fewer. */
+@media (min-width: 1021px) {
+  :root[data-pinned-columns="2"] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1180px) {
+  :root[data-pinned-columns="4"] .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1020px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -673,19 +693,35 @@ form.sync-settings input {
   position: relative;
 }
 .expandFiles,
-.inlineNotes button {
+.noteActions {
   position: absolute;
   right: 0;
   bottom: 0;
+}
+.noteActions {
+  display: flex;
+}
+.expandFiles,
+.noteActions button {
   padding: 5px;
   color: #747d93;
 }
 .expandFiles:hover,
-.inlineNotes button:hover {
+.noteActions button:hover:enabled {
   color: var(--accent);
+}
+/* The note is empty by now, which disables the button. */
+.noteActions button:has(.lucide-check) {
+  color: var(--accent);
+  opacity: 1;
 }
 .project.expanded {
   width: min(840px, 94vw);
+}
+/* Wide enough for "Copying…", so that Done beside it stays in place. */
+.project .actions .right + .primary {
+  margin-left: 8px;
+  min-width: 92px;
 }
 .repoHeading {
   display: grid;
@@ -1005,7 +1041,7 @@ form.sync-settings input {
   color: var(--secondary);
 }
 .inlineNotes .cm-content {
-  padding-right: 28px;
+  padding-right: 53px;
 }
 .markdown .cm-placeholder {
   color: var(--muted);
@@ -1569,15 +1605,29 @@ article[data-noted="true"],
     min-height: 40px;
   }
   .expandFiles,
-  .inlineNotes button {
+  .noteActions {
     right: -8px;
     bottom: -8px;
+  }
+  .expandFiles,
+  .noteActions button {
     width: 44px;
     height: 44px;
   }
-  .inlineNotes .cm-content,
   .filePanel .files {
     padding-right: 34px;
+  }
+  .inlineNotes .cm-content {
+    padding-right: 78px;
+  }
+  .search button {
+    min-width: 44px;
+    min-height: 42px;
+    margin-right: -13px;
+  }
+  /* More than two never fit. */
+  .notePreferences .pinnedColumns {
+    display: none;
   }
   /* A whole edge that resizes gets in the way of scrolling. */
   .resizer {

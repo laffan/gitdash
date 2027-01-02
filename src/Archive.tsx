@@ -152,7 +152,7 @@ export function NoteArchive({
         <div className="archiveEmpty">
           <Archive size={32} />
           <strong>No archived notes</strong>
-          <span>Choose Use in expanded notes to archive a copy here.</span>
+          <span>Choose Use on a note to archive a copy here.</span>
         </div>
       )}
       {pending && (

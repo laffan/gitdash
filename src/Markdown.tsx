@@ -35,6 +35,16 @@ function decorate(view: EditorView) {
     to: view.viewport.to,
     enter({ name, from, to, node }) {
       if (from === to) return;
+      // A bullet without text yet. Markdown takes it for the underline that
+      // makes a heading of the line above.
+      const underline =
+        name === "SetextHeading2"
+          ? node.lastChild
+          : node.parent?.name === "SetextHeading2"
+            ? node
+            : null;
+      if (underline?.name === "HeaderMark" && underline.to - underline.from === 1)
+        return;
       const style = /^(ATX|Setext)Heading/.test(name) ? "strong" : marks[name];
       if (style)
         ranges.push(Decoration.mark({ class: "md-" + style }).range(from, to));

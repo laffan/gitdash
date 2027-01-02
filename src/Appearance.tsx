@@ -13,14 +13,20 @@ const fonts = new Map([
   ["System", "system-ui, sans-serif"],
   ["Georgia", "Georgia, serif"],
 ]);
+const columns = ["2", "3", "4"];
 const sizes = Array.from({ length: 21 }, (_, index) => String(index + 12));
 
+function savedColumns() {
+  const saved = localStorage.getItem("pinned-columns");
+  return saved && columns.includes(saved) ? saved : "3";
+}
 function apply() {
   const style = document.documentElement.style;
   style.setProperty("--notes-font", fonts.get(localStorage.getItem("notes-font") ?? "") ?? fonts.get("Menlo")!);
   const size = localStorage.getItem("notes-size");
   if (size && sizes.includes(size)) style.setProperty("--notes-size", size + "px");
   else style.removeProperty("--notes-size");
+  document.documentElement.dataset.pinnedColumns = savedColumns();
   const selected = localStorage.getItem("appearance");
   // On iOS the system draws the status bar, menus and keyboard to match.
   if (isTauri())
@@ -74,6 +80,13 @@ export function Appearance() {
             onChange={event => { localStorage.setItem("notes-size", event.target.value); apply(); }}>
             <option value="">Automatic</option>
             {sizes.map(size => <option key={size} value={size}>{size} px</option>)}
+          </select>
+        </label>
+        <label className="pinnedColumns">
+          Max pinned columns
+          <select defaultValue={savedColumns()}
+            onChange={event => { localStorage.setItem("pinned-columns", event.target.value); apply(); }}>
+            {columns.map(count => <option key={count}>{count}</option>)}
           </select>
         </label>
       </div>

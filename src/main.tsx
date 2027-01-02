@@ -447,7 +447,22 @@ function App() {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
             />
-            {!query && <kbd>/</kbd>}
+            {query ? (
+              <button
+                type="button"
+                title="Clear search"
+                aria-label="Clear search"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setQuery("");
+                  search.current?.focus();
+                }}
+              >
+                <X size={16} />
+              </button>
+            ) : (
+              <kbd>/</kbd>
+            )}
           </label>
           <label className="right sort filter">
             <ListFilter size={16} />
